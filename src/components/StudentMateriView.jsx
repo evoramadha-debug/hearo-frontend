@@ -1,5 +1,6 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Icon } from '@iconify/react';
+import { apiFileRequest } from '../services/api';
 
 // Data bawaan (contoh saat guru sudah mengunggah materi)
 export const INITIAL_MATERI_MODULES = [
@@ -124,6 +125,9 @@ export default function StudentMateriView({
   const [sortBy, setSortBy] = useState('default');
   const [bookmarkedIds, setBookmarkedIds] = useState([]);
   const [selectedModule, setSelectedModule] = useState(null);
+  const [previewFile, setPreviewFile] = useState(null);
+  const [isLoadingFile, setIsLoadingFile] = useState(false);
+  const [fileError, setFileError] = useState('');
 
   // State Document/PDF Viewer
   const [showThumbnails, setShowThumbnails] = useState(true);
@@ -142,6 +146,46 @@ export default function StudentMateriView({
   // State Interaktif Latihan 2 (Contoh modul 5W1H)
   const [activeLeftMatch, setActiveLeftMatch] = useState(null);
   const [matchedPairs, setMatchedPairs] = useState({});
+
+  useEffect(() => {
+    if (!liveData || !selectedModule?.filePath) {
+      setIsLoadingFile(false);
+      setFileError('');
+      setPreviewFile(null);
+      return undefined;
+    }
+
+    let active = true;
+    let objectUrl;
+    setIsLoadingFile(true);
+    setFileError('');
+
+    apiFileRequest(`/materi/${selectedModule.id}/file`)
+      .then((blob) => {
+        objectUrl = URL.createObjectURL(blob);
+        if (active) {
+          setPreviewFile({ moduleId: selectedModule.id, url: objectUrl });
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      })
+      .catch((error) => {
+        if (active) setFileError(error.message);
+      })
+      .finally(() => {
+        if (active) setIsLoadingFile(false);
+      });
+
+    return () => {
+      active = false;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [liveData, selectedModule?.filePath, selectedModule?.id]);
+
+  const previewUrl =
+    previewFile && previewFile.moduleId === selectedModule?.id
+      ? previewFile.url
+      : '';
 
   const toggleBookmark = (id) => {
     setBookmarkedIds((prev) =>
@@ -226,6 +270,49 @@ export default function StudentMateriView({
           <p className="mt-6 whitespace-pre-wrap text-sm leading-7 text-slate-700">
             {selectedModule.description || 'Belum ada deskripsi untuk materi ini.'}
           </p>
+          {selectedModule.filePath && (
+            <div className="mt-6 space-y-3">
+              {isLoadingFile && (
+                <p className="text-sm text-slate-500">Memuat file materi...</p>
+              )}
+              {fileError && (
+                <p role="alert" className="text-sm text-rose-600">
+                  File materi gagal dimuat: {fileError}
+                </p>
+              )}
+              {previewUrl && selectedModule.fileMime === 'application/pdf' && (
+                <iframe
+                  src={previewUrl}
+                  title={selectedModule.title}
+                  className="h-[65vh] min-h-[420px] w-full rounded-xl border border-slate-200"
+                />
+              )}
+              {previewUrl && selectedModule.fileMime?.startsWith('image/') && (
+                <img
+                  src={previewUrl}
+                  alt={selectedModule.title}
+                  className="max-h-[65vh] w-full rounded-xl border border-slate-200 object-contain"
+                />
+              )}
+              {previewUrl &&
+                selectedModule.fileMime !== 'application/pdf' &&
+                !selectedModule.fileMime?.startsWith('image/') && (
+                  <p className="text-sm text-slate-600">
+                    File presentasi siap diunduh untuk dibuka di perangkat Anda.
+                  </p>
+                )}
+              {previewUrl && (
+                <a
+                  href={previewUrl}
+                  download={selectedModule.fileName || selectedModule.title}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#007EDA] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#0066B2]"
+                >
+                  <Icon icon="lucide:download" className="h-4 w-4" />
+                  Unduh {selectedModule.fileName || 'file materi'}
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </article>
     );

@@ -1,6 +1,34 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 
+const shuffleWordBank = (words) => {
+  const shuffled = [...words];
+
+  for (let index = shuffled.length - 1; index > 0; index -= 1) {
+    const randomIndex = Math.floor(Math.random() * (index + 1));
+    [shuffled[index], shuffled[randomIndex]] = [
+      shuffled[randomIndex],
+      shuffled[index],
+    ];
+  }
+
+  if (
+    shuffled.length > 1 &&
+    new Set(shuffled).size > 1 &&
+    shuffled.every((word, index) => word === words[index])
+  ) {
+    const differentWordIndex = shuffled.findIndex(
+      (word) => word !== shuffled[0]
+    );
+    [shuffled[0], shuffled[differentWordIndex]] = [
+      shuffled[differentWordIndex],
+      shuffled[0],
+    ];
+  }
+
+  return shuffled;
+};
+
 export const INITIAL_QUIZZES = [
   {
     id: 'objek-keterangan-tempat',
@@ -131,6 +159,17 @@ export default function StudentQuizView({
 
   // Mulai / Ulangi Kuis
   const handleStartQuiz = (quiz) => {
+    const shuffledQuiz = {
+      ...quiz,
+      questions: quiz.questions.map((question) =>
+        question.type === 'word_order'
+          ? { ...question, wordBank: shuffleWordBank(question.wordBank) }
+          : question
+      ),
+    };
+    setQuizzes((current) =>
+      current.map((item) => (item.id === quiz.id ? shuffledQuiz : item))
+    );
     setActiveQuizId(quiz.id);
     setCurrentQuestionIdx(0);
     setUserAnswers({});

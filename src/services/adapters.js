@@ -17,6 +17,9 @@ export function adaptMaterial(material) {
       : 'Materi terbaru',
     thumbnailType: 'spok-diagram',
     totalPages: 1,
+    filePath: material.file_path || null,
+    fileName: material.file_name || '',
+    fileMime: material.file_mime || '',
   };
 }
 
@@ -32,7 +35,7 @@ export function adaptQuiz(quiz) {
       id: question.id_soal,
       type: 'word_order',
       prompt: question.instruksi,
-      wordBank: words.length ? [...words].reverse() : correctSentence.split(/\s+/).reverse(),
+      wordBank: words.length ? words : correctSentence.split(/\s+/),
       correctSentence,
       explanation: `Susunan kalimat yang benar: ${correctSentence}`,
     };

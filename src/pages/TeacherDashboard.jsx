@@ -11,6 +11,10 @@ const SPOK_TAG_COLORS = {
   K: 'bg-[#9333EA]',
 };
 
+const MATERIAL_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'ppt', 'pptx'];
+const MATERIAL_FILE_ACCEPT = `.${MATERIAL_FILE_EXTENSIONS.join(',.')}`;
+const MAX_MATERIAL_FILE_SIZE = 10 * 1024 * 1024;
+
 // ============================================================================
 // DATA AWAL (DUMMY STATE UNTUK SIMULASI INTERAKTIF FRONTEND)
 // ============================================================================
@@ -260,6 +264,14 @@ const mapTeacherQuiz = (quiz) => ({
   passingScore: quiz.skor_lulus,
 });
 
+const createQuizForm = (materialId = '') => ({
+  title: '',
+  materialId,
+  passingScore: 70,
+  questionPrompt: '',
+  questions: [{ correctSentence: '' }],
+});
+
 const mapTeacherResult = (result) => {
   const score = Number(result.skor) || 0;
   const passScore = Number(result.kuis?.skor_lulus) || 0;
@@ -362,18 +374,20 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [materialSearch, setMaterialSearch] = useState('');
   const [materialSort, setMaterialSort] = useState('terbaru');
   const [materialModal, setMaterialModal] = useState(null); // { mode: 'add' | 'edit', item?: object }
-  const [materialForm, setMaterialForm] = useState({ title: '', description: '' });
+  const [materialForm, setMaterialForm] = useState({
+    title: '',
+    description: '',
+    file: null,
+  });
+  const [isSavingMaterial, setIsSavingMaterial] = useState(false);
 
   // State Arena Kuis
   const [quizzes, setQuizzes] = useState([]);
   const [showAddQuizModal, setShowAddQuizModal] = useState(false);
-  const [quizForm, setQuizForm] = useState({
-    title: '',
-    materialId: '',
-    passingScore: 75,
-    questionPrompt: '',
-    correctSentence: '',
-  });
+  const [quizStep, setQuizStep] = useState(1);
+  const [quizFormError, setQuizFormError] = useState('');
+  const [isSavingQuiz, setIsSavingQuiz] = useState(false);
+  const [quizForm, setQuizForm] = useState(createQuizForm());
 
   // State Hubungkan (Data Siswa & Orang Tua)
   const [connections, setConnections] = useState([]);
@@ -548,28 +562,66 @@ export default function TeacherDashboard({ user, onLogout }) {
     );
 
   const openAddMaterial = () => {
-    setMaterialForm({ title: '', description: '' });
+    setApiError('');
+    setMaterialForm({ title: '', description: '', file: null });
     setMaterialModal({ mode: 'add' });
   };
 
   const openEditMaterial = (item) => {
-    setMaterialForm({ title: item.title, description: item.description });
+    setApiError('');
+    setMaterialForm({
+      title: item.title,
+      description: item.description,
+      file: null,
+    });
     setMaterialModal({ mode: 'edit', item });
+  };
+
+  const handleMaterialFile = (file) => {
+    if (!file) return;
+    const extension = file.name.split('.').pop()?.toLowerCase();
+    if (!MATERIAL_FILE_EXTENSIONS.includes(extension)) {
+      setMaterialForm((current) => ({ ...current, file: null }));
+      setApiError('Format file harus JPG, PNG, PDF, PPT, atau PPTX.');
+      return;
+    }
+    if (file.size > MAX_MATERIAL_FILE_SIZE) {
+      setMaterialForm((current) => ({ ...current, file: null }));
+      setApiError('Ukuran file maksimal 10 MB.');
+      return;
+    }
+
+    setApiError('');
+    setMaterialForm((current) => ({ ...current, file }));
   };
 
   const handleSaveMaterial = async (e) => {
     e.preventDefault();
-    if (!materialForm.title.trim() || !materialForm.description.trim()) return;
+    const editingItem =
+      materialModal?.mode === 'edit' ? materialModal.item : null;
+    if (!materialForm.title.trim()) {
+      setApiError('Judul materi wajib diisi.');
+      return;
+    }
+    if (!materialForm.file && !editingItem?.filePath) {
+      setApiError('Pilih file materi sebelum menerbitkan.');
+      return;
+    }
+
+    const body = new FormData();
+    body.append('judul', materialForm.title.trim());
+    body.append('deskripsi', materialForm.description.trim());
+    if (materialForm.file) body.append('file', materialForm.file);
+    if (editingItem) body.append('_method', 'PUT');
+
+    setIsSavingMaterial(true);
     try {
-      const isEditing = materialModal?.mode === 'edit' && materialModal.item;
+      const isEditing = Boolean(editingItem);
       const response = await apiRequest(
-        isEditing ? `/materi/${materialModal.item.id}` : '/materi',
+        isEditing ? `/materi/${editingItem.id}` : '/materi',
         {
-          method: isEditing ? 'PUT' : 'POST',
-          body: {
-            judul: materialForm.title.trim(),
-            deskripsi: materialForm.description.trim(),
-          },
+          method: 'POST',
+          body,
         }
       );
       const savedMaterial = mapTeacherMaterial(response.data);
@@ -582,6 +634,8 @@ export default function TeacherDashboard({ user, onLogout }) {
       setMaterialModal(null);
     } catch (error) {
       setApiError(`Materi gagal disimpan: ${error.message}`);
+    } finally {
+      setIsSavingMaterial(false);
     }
   };
 
@@ -599,17 +653,65 @@ export default function TeacherDashboard({ user, onLogout }) {
   // ==========================================================================
   // HANDLERS ARENA KUIS
   // ==========================================================================
+  const handleQuizDetailsNext = (e) => {
+    e.preventDefault();
+    if (!quizForm.materialId) {
+      setQuizFormError('Pilih materi untuk kuis ini.');
+      return;
+    }
+    if (!quizForm.title.trim() || !quizForm.questionPrompt.trim()) {
+      setQuizFormError('Isi judul dan deskripsi kuis terlebih dahulu.');
+      return;
+    }
+    if (!Number.isInteger(Number(quizForm.passingScore)) ||
+        Number(quizForm.passingScore) < 0 ||
+        Number(quizForm.passingScore) > 100) {
+      setQuizFormError('Skor kelulusan harus berupa angka antara 0 dan 100.');
+      return;
+    }
+    setQuizFormError('');
+    setQuizStep(2);
+  };
+
+  const updateQuizQuestion = (questionIndex, correctSentence) => {
+    setQuizForm((current) => ({
+      ...current,
+      questions: current.questions.map((question, index) =>
+        index === questionIndex ? { ...question, correctSentence } : question
+      ),
+    }));
+  };
+
+  const closeAddQuiz = () => {
+    setShowAddQuizModal(false);
+    setQuizStep(1);
+    setQuizFormError('');
+  };
+
   const handleAddQuiz = async (e) => {
     e.preventDefault();
-    if (!quizForm.title.trim() || !quizForm.materialId) {
-      setApiError('Pilih materi untuk kuis ini.');
+    const questions = quizForm.questions.map((question) => {
+      const correctSentence = question.correctSentence.trim();
+      return {
+        correctSentence,
+        words: correctSentence.split(/\s+/).filter(Boolean),
+      };
+    });
+    const invalidQuestionIndex = questions.findIndex(
+      (question) => question.words.length < 2
+    );
+    if (invalidQuestionIndex !== -1) {
+      setQuizFormError(
+        `Jawaban Soal ${invalidQuestionIndex + 1} harus berisi minimal dua kata.`
+      );
       return;
     }
-    const words = quizForm.correctSentence.trim().split(/\s+/).filter(Boolean);
-    if (words.length < 2 || !quizForm.questionPrompt.trim()) {
-      setApiError('Isi instruksi soal dan jawaban berupa kalimat minimal dua kata.');
+    if (!quizForm.questions.length) {
+      setQuizFormError('Tambahkan minimal satu soal.');
       return;
     }
+    setIsSavingQuiz(true);
+    setQuizFormError('');
     try {
       const response = await apiRequest('/kuis', {
         method: 'POST',
@@ -617,26 +719,24 @@ export default function TeacherDashboard({ user, onLogout }) {
           id_materi: Number(quizForm.materialId),
           judul: quizForm.title.trim(),
           skor_lulus: Number(quizForm.passingScore),
-          soal: [{
+          soal: questions.map((question) => ({
             instruksi: quizForm.questionPrompt.trim(),
-            kalimat_benar: quizForm.correctSentence.trim(),
-            kata_soal: words,
-          }],
+            kalimat_benar: question.correctSentence,
+            kata_soal: question.words,
+          })),
         },
       });
       setQuizzes((current) => [mapTeacherQuiz(response.data), ...current]);
-      setQuizForm({
-        title: '',
-        materialId: materials[0]?.id || '',
-        passingScore: 75,
-        questionPrompt: '',
-        correctSentence: '',
-      });
-      setShowAddQuizModal(false);
+      setQuizForm(createQuizForm(
+        materials[0] ? String(materials[0].id) : ''
+      ));
+      closeAddQuiz();
       setApiError('');
       showToast('Kuis evaluasi berhasil ditambahkan.');
     } catch (error) {
-      setApiError(`Kuis gagal disimpan: ${error.message}`);
+      setQuizFormError(`Kuis gagal disimpan: ${error.message}`);
+    } finally {
+      setIsSavingQuiz(false);
     }
   };
 
@@ -651,13 +751,11 @@ export default function TeacherDashboard({ user, onLogout }) {
   };
 
   const openAddQuiz = () => {
-    setQuizForm({
-      title: '',
-      materialId: materials[0] ? String(materials[0].id) : '',
-      passingScore: 75,
-      questionPrompt: '',
-      correctSentence: '',
-    });
+    setQuizForm(createQuizForm(
+      materials[0] ? String(materials[0].id) : ''
+    ));
+    setQuizFormError('');
+    setQuizStep(1);
     setShowAddQuizModal(true);
   };
 
@@ -2918,67 +3016,110 @@ export default function TeacherDashboard({ user, onLogout }) {
          ==================================================================== */}
       {materialModal && (
         <div className="fixed inset-0 z-50 bg-[#0F233C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-base font-extrabold text-[#102A43]">
+          <div className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl">
+            <div className="text-center mb-5">
+              <h4 className="text-lg sm:text-xl font-extrabold text-[#102A43]">
                 {materialModal.mode === 'add'
-                  ? 'Upload Materi Pembelajaran Baru'
-                  : 'Edit Materi Pembelajaran'}
+                  ? 'Tambah Materi Baru'
+                  : 'Edit Materi'}
               </h4>
-              <button
-                type="button"
-                onClick={() => setMaterialModal(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <Icon icon="lucide:x" className="w-5 h-5" />
-              </button>
+              <p className="text-sm text-slate-500 mt-1">
+                {materialModal.mode === 'add'
+                  ? 'Unggah materi untuk dibagikan kepada siswa.'
+                  : 'Ubah detail atau ganti file materi.'}
+              </p>
             </div>
 
-            <form onSubmit={handleSaveMaterial} className="space-y-3">
+            <form onSubmit={handleSaveMaterial} className="space-y-4">
+              <label
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => {
+                  event.preventDefault();
+                  handleMaterialFile(event.dataTransfer.files[0]);
+                }}
+                className="relative min-h-[120px] border-2 border-dashed border-slate-300 rounded-xl bg-[#F8FAFC] flex flex-col items-center justify-center gap-2 px-4 py-4 text-center cursor-pointer hover:border-[#007EDA] hover:bg-[#F0F7FF] focus-within:border-[#007EDA] transition"
+              >
+                <Icon
+                  icon={materialForm.file ? 'lucide:file-check-2' : 'lucide:upload'}
+                  className="w-7 h-7 text-[#007EDA]"
+                />
+                <span className="w-full truncate text-sm font-semibold text-[#102A43]">
+                  {materialForm.file?.name ||
+                    materialModal.item?.fileName ||
+                    'Klik untuk memilih atau seret file ke sini'}
+                </span>
+                <input
+                  type="file"
+                  accept={MATERIAL_FILE_ACCEPT}
+                  required={!materialModal.item?.filePath && !materialForm.file}
+                  onChange={(event) =>
+                    handleMaterialFile(event.target.files?.[0])
+                  }
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                  aria-label="Pilih file materi"
+                />
+              </label>
+              <p className="text-xs text-slate-500 -mt-2">
+                Maksimal 10 MB. Format: JPG, PNG, PDF, PPT, atau PPTX.
+              </p>
+
               <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Judul Modul / Materi *
+                <label className="block text-sm font-bold text-[#102A43] mb-1.5">
+                  Judul Materi <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="text"
                   required
+                  maxLength={100}
                   value={materialForm.title}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, title: e.target.value })
+                  onChange={(event) =>
+                    setMaterialForm((current) => ({
+                      ...current,
+                      title: event.target.value,
+                    }))
                   }
-                  placeholder="Contoh: Struktur Kalimat SPOK Tingkat Lanjut"
-                  className="w-full bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
+                  placeholder="Contoh: Materi Pembelajaran Kelas 10"
+                  className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Deskripsi Materi *
+                <label className="block text-sm font-bold text-[#102A43] mb-1.5">
+                  Deskripsi
                 </label>
                 <textarea
-                  required
+                  rows={3}
                   value={materialForm.description}
-                  onChange={(e) =>
-                    setMaterialForm({ ...materialForm, description: e.target.value })
+                  onChange={(event) =>
+                    setMaterialForm((current) => ({
+                      ...current,
+                      description: event.target.value,
+                    }))
                   }
-                  className="w-full min-h-24 bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
-                  placeholder="Tulis materi pembelajaran yang akan dibaca murid."
+                  placeholder="Tulis ringkasan materi yang akan dipelajari siswa."
+                  className="w-full min-h-24 resize-y bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="grid grid-cols-2 gap-3 pt-1">
                 <button
                   type="button"
                   onClick={() => setMaterialModal(null)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  disabled={isSavingMaterial}
+                  className="py-3 rounded-xl text-sm font-bold text-[#102A43] bg-slate-100 hover:bg-slate-200 disabled:opacity-60 cursor-pointer"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007EDA] hover:bg-[#0068B8] text-white cursor-pointer"
+                  disabled={isSavingMaterial}
+                  className="py-3 rounded-xl text-sm font-bold text-[#102A43] bg-[#FCD34D] hover:bg-[#FBBF24] disabled:opacity-60 cursor-pointer"
                 >
-                  Simpan Materi
+                  {isSavingMaterial
+                    ? 'Menyimpan...'
+                    : materialModal.mode === 'add'
+                      ? 'Publish Materi'
+                      : 'Simpan Perubahan'}
                 </button>
               </div>
             </form>
@@ -2991,126 +3132,236 @@ export default function TeacherDashboard({ user, onLogout }) {
          ==================================================================== */}
       {showAddQuizModal && (
         <div className="fixed inset-0 z-50 bg-[#0F233C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h4 className="text-base font-extrabold text-[#102A43]">
-                Buat Kuis Evaluasi Baru
-              </h4>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-quiz-title"
+            className="bg-white w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h4 id="add-quiz-title" className="text-lg font-extrabold text-[#102A43]">
+                  Tambah Kuis Baru
+                </h4>
+                <p className="mt-1 text-sm text-slate-500">
+                  {quizStep === 1
+                    ? 'Atur informasi kuis sebelum menambahkan soal.'
+                    : 'Masukkan kalimat jawaban untuk setiap soal.'}
+                </p>
+              </div>
               <button
                 type="button"
-                onClick={() => setShowAddQuizModal(false)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                onClick={closeAddQuiz}
+                aria-label="Tutup formulir kuis"
+                className="shrink-0 rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 cursor-pointer"
               >
                 <Icon icon="lucide:x" className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddQuiz} className="space-y-3">
-              <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Judul Kuis *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={quizForm.title}
-                  onChange={(e) =>
-                    setQuizForm({ ...quizForm, title: e.target.value })
-                  }
-                  placeholder="Contoh: Penyusunan Kalimat Inversi BISINDO"
-                  className="w-full bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
+            <div className="flex items-center gap-2" aria-label={`Langkah ${quizStep} dari 2`}>
+              {[1, 2].map((step) => (
+                <div
+                  key={step}
+                  className={`h-1.5 flex-1 rounded-full ${
+                    step <= quizStep ? 'bg-[#FCD34D]' : 'bg-slate-200'
+                  }`}
                 />
-              </div>
+              ))}
+            </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Materi Terkait
-                </label>
-                <select
-                  required
-                  value={quizForm.materialId}
-                  onChange={(e) =>
-                    setQuizForm({ ...quizForm, materialId: e.target.value })
-                  }
-                  className="w-full bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
-                >
-                  <option value="">Pilih materi</option>
-                  {materials.map((material) => (
-                    <option key={material.id} value={material.id}>
-                      {material.title}
-                    </option>
+            {quizFormError && (
+              <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-3 text-sm text-rose-700">
+                {quizFormError}
+              </p>
+            )}
+
+            {quizStep === 1 ? (
+              <form onSubmit={handleQuizDetailsNext} className="space-y-4">
+                <div>
+                  <label htmlFor="quiz-material" className="block text-sm font-bold text-[#102A43] mb-1.5">
+                    Materi *
+                  </label>
+                  <select
+                    id="quiz-material"
+                    required
+                    value={quizForm.materialId}
+                    onChange={(e) => setQuizForm({ ...quizForm, materialId: e.target.value })}
+                    className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                  >
+                    <option value="">Pilih materi</option>
+                    {materials.map((material) => (
+                      <option key={material.id} value={material.id}>
+                        {material.title}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label htmlFor="quiz-title" className="block text-sm font-bold text-[#102A43] mb-1.5">
+                    Judul Kuis *
+                  </label>
+                  <input
+                    id="quiz-title"
+                    type="text"
+                    required
+                    maxLength={50}
+                    value={quizForm.title}
+                    onChange={(e) => setQuizForm({ ...quizForm, title: e.target.value })}
+                    placeholder="Contoh: Kuis SPOK Bab 1"
+                    className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                  />
+                </div>
+
+                <div>
+                  <label htmlFor="quiz-description" className="block text-sm font-bold text-[#102A43] mb-1.5">
+                    Deskripsi *
+                  </label>
+                  <input
+                    id="quiz-description"
+                    type="text"
+                    required
+                    maxLength={255}
+                    value={quizForm.questionPrompt}
+                    onChange={(e) => setQuizForm({ ...quizForm, questionPrompt: e.target.value })}
+                    placeholder="Susun kalimat berikut dengan benar."
+                    className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                  />
+                  <p className="mt-1.5 text-xs text-slate-500">
+                    Deskripsi ini menjadi instruksi untuk setiap soal.
+                  </p>
+                </div>
+
+                <div>
+                  <label htmlFor="quiz-passing-score" className="block text-sm font-bold text-[#102A43] mb-1.5">
+                    Skor Kelulusan (0-100) *
+                  </label>
+                  <input
+                    id="quiz-passing-score"
+                    type="number"
+                    required
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={quizForm.passingScore}
+                    onChange={(e) => setQuizForm({ ...quizForm, passingScore: e.target.value })}
+                    className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={closeAddQuiz}
+                    className="py-3 rounded-xl text-sm font-bold text-[#102A43] bg-slate-100 hover:bg-slate-200 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="py-3 rounded-xl text-sm font-bold text-[#102A43] bg-[#FCD34D] hover:bg-[#FBBF24] cursor-pointer"
+                  >
+                    Lanjutkan
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form onSubmit={handleAddQuiz} className="space-y-4">
+                <div className="flex items-center justify-between gap-3 rounded-xl bg-[#F8FAFC] px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-[#102A43] truncate">{quizForm.title}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {quizForm.questions.length} soal ditambahkan
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuizStep(1);
+                      setQuizFormError('');
+                    }}
+                    className="shrink-0 text-sm font-bold text-[#007EDA] hover:underline cursor-pointer"
+                  >
+                    Kembali
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {quizForm.questions.map((question, index) => (
+                    <div key={index} className="rounded-xl border border-slate-200 bg-white p-4">
+                      <div className="flex items-center justify-between gap-3 mb-2">
+                        <label
+                          htmlFor={`quiz-question-${index}`}
+                          className="text-sm font-bold text-[#102A43]"
+                        >
+                          Soal {index + 1} *
+                        </label>
+                        {quizForm.questions.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setQuizForm((current) => ({
+                              ...current,
+                              questions: current.questions.filter((_, questionIndex) => questionIndex !== index),
+                            }))}
+                            aria-label={`Hapus Soal ${index + 1}`}
+                            className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                          >
+                            <Icon icon="lucide:trash-2" className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
+                      <input
+                        id={`quiz-question-${index}`}
+                        type="text"
+                        required
+                        maxLength={255}
+                        value={question.correctSentence}
+                        onChange={(e) => updateQuizQuestion(index, e.target.value)}
+                        placeholder="Contoh: Ibu memasak nasi"
+                        className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                      />
+                    </div>
                   ))}
-                </select>
-              </div>
+                </div>
 
-              <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Instruksi Soal *
-                </label>
-                <textarea
-                  required
-                  maxLength={255}
-                  value={quizForm.questionPrompt}
-                  onChange={(e) =>
-                    setQuizForm({ ...quizForm, questionPrompt: e.target.value })
-                  }
-                  placeholder="Susun kata berikut menjadi kalimat yang benar."
-                  className="w-full min-h-20 bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Jawaban Kalimat *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={255}
-                  value={quizForm.correctSentence}
-                  onChange={(e) =>
-                    setQuizForm({ ...quizForm, correctSentence: e.target.value })
-                  }
-                  placeholder="Siswa belajar bahasa Indonesia."
-                  className="w-full bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
-                />
-                <p className="mt-1 text-[10px] text-slate-500">
-                  Sistem mengubah kalimat ini menjadi susun-kata interaktif.
-                </p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-[#102A43] mb-1">
-                  Skor Minimal Lulus (KKM)
-                </label>
-                <input
-                  type="number"
-                  min={50}
-                  max={100}
-                  value={quizForm.passingScore}
-                  onChange={(e) =>
-                    setQuizForm({ ...quizForm, passingScore: e.target.value })
-                  }
-                  className="w-full bg-[#F4F7FB] border border-slate-200 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-xs text-[#102A43] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
-                  onClick={() => setShowAddQuizModal(false)}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer"
+                  onClick={() => {
+                    setQuizForm((current) => ({
+                      ...current,
+                      questions: [...current.questions, { correctSentence: '' }],
+                    }));
+                    setQuizFormError('');
+                  }}
+                  className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold text-[#102A43] bg-[#FCD34D] hover:bg-[#FBBF24] cursor-pointer"
                 >
-                  Batal
+                  <Icon icon="lucide:plus" className="w-4 h-4" />
+                  Tambah Soal
                 </button>
-                <button
-                  type="submit"
-                  className="px-4 py-2 rounded-xl text-xs font-bold bg-[#007EDA] hover:bg-[#0068B8] text-white cursor-pointer"
-                >
-                  Simpan Kuis
-                </button>
-              </div>
-            </form>
+                <p className="text-xs text-slate-500">
+                  Setiap kalimat akan diacak menjadi soal susun-kata untuk siswa.
+                </p>
+
+                <div className="grid grid-cols-2 gap-3 pt-1">
+                  <button
+                    type="button"
+                    onClick={closeAddQuiz}
+                    disabled={isSavingQuiz}
+                    className="py-3 rounded-xl text-sm font-bold text-[#102A43] bg-slate-100 hover:bg-slate-200 disabled:opacity-60 cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingQuiz}
+                    className="py-3 rounded-xl text-sm font-bold text-white bg-[#007EDA] hover:bg-[#0068B8] disabled:opacity-60 cursor-pointer"
+                  >
+                    {isSavingQuiz ? 'Menyimpan...' : 'Simpan Kuis'}
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

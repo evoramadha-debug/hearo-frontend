@@ -16,17 +16,18 @@ export const clearAccessToken = () => {
 
 export async function apiRequest(path, { method = 'GET', body, ...options } = {}) {
   const token = getAccessToken();
+  const isFormData = typeof FormData !== 'undefined' && body instanceof FormData;
   const { headers: customHeaders = {}, ...fetchOptions } = options;
   const response = await fetch(`${API_BASE_URL}${path}`, {
     ...fetchOptions,
     method,
     headers: {
       Accept: 'application/json',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
+      ...(body && !isFormData ? { 'Content-Type': 'application/json' } : {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...customHeaders,
     },
-    ...(body ? { body: JSON.stringify(body) } : {}),
+    ...(body ? { body: isFormData ? body : JSON.stringify(body) } : {}),
   });
 
   const payload = response.status === 204 ? null : await response.json().catch(() => null);
@@ -42,6 +43,23 @@ export async function apiRequest(path, { method = 'GET', body, ...options } = {}
   }
 
   return payload;
+}
+
+export async function apiFileRequest(path) {
+  const token = getAccessToken();
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    headers: {
+      Accept: 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  });
+
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null);
+    throw new Error(payload?.message || `Gagal mengambil file (${response.status}).`);
+  }
+
+  return response.blob();
 }
 
 export function normalizeUser(response, roleFallback) {

@@ -334,6 +334,32 @@ export default function LandingPage({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  useEffect(() => {
+    const sections = NAV_ITEMS.map(({ id }) => document.getElementById(id)).filter(Boolean);
+    const visibleSections = new Set();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) visibleSections.add(entry.target);
+          else visibleSections.delete(entry.target);
+        });
+        if (visibleSections.size === 0) return;
+
+        const currentSection = [...visibleSections].reduce((closest, section) =>
+          Math.abs(section.getBoundingClientRect().top - 80) <
+          Math.abs(closest.getBoundingClientRect().top - 80)
+            ? section
+            : closest
+        );
+        setActiveNav(currentSection.id);
+      },
+      { rootMargin: '-80px 0px -65% 0px' }
+    );
+
+    sections.forEach((section) => observer.observe(section));
+    return () => observer.disconnect();
+  }, []);
+
   const scrollToSection = (sectionId) => {
     setActiveNav(sectionId);
     const el = document.getElementById(sectionId);
@@ -432,7 +458,7 @@ export default function LandingPage({
       {/* ================= 2. HERO SECTION ================= */}
       <section
         id="beranda"
-        className="relative bg-gradient-to-br from-[#007EDA] via-[#0684E0] to-[#1290EA] text-white overflow-hidden"
+        className="relative scroll-mt-20 bg-gradient-to-br from-[#007EDA] via-[#0684E0] to-[#1290EA] text-white overflow-hidden"
       >
         {/* Decorative Subtle Circles */}
         <div className="pointer-events-none absolute -top-24 right-1/3 w-96 h-96 rounded-full bg-white/5" />
@@ -557,7 +583,7 @@ export default function LandingPage({
       </section>
 
       {/* ================= 3. KAMUS BAHASA ISYARAT ================= */}
-      <section id="kamus" className="bg-[#EEF4FF] py-16 sm:py-20">
+      <section id="kamus" className="scroll-mt-20 bg-[#EEF4FF] py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           {/* Section Header */}
           <div className="text-center space-y-2 mb-10 sm:mb-12">
@@ -631,7 +657,7 @@ export default function LandingPage({
       </section>
 
       {/* ================= 4. FITUR UNGGULAN HEARO AI ================= */}
-      <section id="fitur" className="bg-white py-16 sm:py-20">
+      <section id="fitur" className="scroll-mt-20 bg-white py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           {/* Header */}
           <div className="text-center max-w-xl mx-auto space-y-2.5 mb-12">
@@ -685,7 +711,7 @@ export default function LandingPage({
       </section>
 
       {/* ================= 5. BANNER APLIKASI MOBILE ================= */}
-      <section id="aplikasi" className="bg-[#F8FAFC] py-12 sm:py-16">
+      <section id="aplikasi" className="scroll-mt-20 bg-[#F8FAFC] py-12 sm:py-16">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           <div className="relative bg-gradient-to-r from-[#0068B8] to-[#007EDA] rounded-[28px] p-7 sm:p-11 text-white overflow-hidden shadow-lg flex flex-col md:flex-row items-center gap-7 sm:gap-10">
             {/* Decorative Wave */}
@@ -751,7 +777,7 @@ export default function LandingPage({
       </section>
 
       {/* ================= 6. PERAN PENGGUNA ================= */}
-      <section id="tentang" className="bg-[#EEF4FF] py-16 sm:py-20">
+      <section id="tentang" className="scroll-mt-20 bg-[#EEF4FF] py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           {/* Header */}
           <div className="text-center max-w-xl mx-auto space-y-2.5 mb-12">

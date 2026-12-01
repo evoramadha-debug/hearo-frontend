@@ -250,6 +250,8 @@ const mapTeacherMaterial = (material) => {
   const timestamp = material.created_at ? new Date(material.created_at).getTime() : 0;
   return {
     ...adapted,
+    id_kelas: material.id_kelas,
+    kelasNama: material.kelas?.nama || '',
     category: 'Materi pembelajaran',
     date: adapted.publishedAt,
     timestamp: Number.isNaN(timestamp) ? 0 : timestamp,
@@ -259,13 +261,16 @@ const mapTeacherMaterial = (material) => {
 const mapTeacherQuiz = (quiz) => ({
   id: quiz.id_kuis,
   id_materi: quiz.id_materi,
+  id_kelas: quiz.id_kelas,
   title: quiz.judul,
   material: `Materi: ${quiz.materi?.judul || 'Materi pembelajaran'}`,
+  kelasNama: quiz.kelas?.nama || '',
   passingScore: quiz.skor_lulus,
 });
 
-const createQuizForm = (materialId = '') => ({
+const createQuizForm = (classId = '', materialId = '') => ({
   title: '',
+  classId,
   materialId,
   passingScore: 70,
   questionPrompt: '',
@@ -283,7 +288,7 @@ const mapTeacherResult = (result) => {
     avatarBg: score >= passScore ? 'bg-[#007EDA]' : 'bg-[#DC2626]',
     name: studentName,
     nisn: result.siswa?.nisn || '',
-    kelas: result.siswa?.kelas || '',
+    kelas: result.kuis?.kelas?.nama || result.siswa?.kelas || '',
     quizTitle: result.kuis?.judul || 'Kuis',
     subTag: '',
     level: '',
@@ -342,6 +347,8 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isSidebarExpanded = sidebarExpanded || isMobileMenuOpen;
   const [activeNav, setActiveNav] = useState('beranda');
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [classTab, setClassTab] = useState('stream');
 
   // Toast Notifikasi Global
   const [toastMessage, setToastMessage] = useState('');
@@ -358,9 +365,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [quizResults, setQuizResults] = useState([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('SEMUA');
-  const [selectedSemester, setSelectedSemester] = useState(
-    'Semester Ini (Semua Kelas)'
-  );
+  const [selectedClassFilter, setSelectedClassFilter] = useState('Semua Kelas');
   const [activeStudentModal, setActiveStudentModal] = useState(null);
   const [teacherNoteDraft, setTeacherNoteDraft] = useState('');
 
@@ -378,6 +383,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     title: '',
     description: '',
     file: null,
+    classId: '',
   });
   const [isSavingMaterial, setIsSavingMaterial] = useState(false);
 
@@ -388,6 +394,9 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [quizFormError, setQuizFormError] = useState('');
   const [isSavingQuiz, setIsSavingQuiz] = useState(false);
   const [quizForm, setQuizForm] = useState(createQuizForm());
+  const [classes, setClasses] = useState([]);
+  const [newClassName, setNewClassName] = useState('');
+  const [teacherEmailByClass, setTeacherEmailByClass] = useState({});
 
   // State Hubungkan (Data Siswa & Orang Tua)
   const [connections, setConnections] = useState([]);
@@ -417,14 +426,16 @@ export default function TeacherDashboard({ user, onLogout }) {
   useEffect(() => {
     let active = true;
     Promise.all([
+      apiRequest('/kelas'),
       apiRequest('/materi'),
       apiRequest('/kuis'),
       apiRequest('/guru/link-requests'),
       apiRequest('/guru/riwayat-murid'),
       apiRequest('/kamus'),
     ])
-      .then(([materialsResponse, quizzesResponse, linksResponse, historyResponse, dictionaryResponse]) => {
+      .then(([classesResponse, materialsResponse, quizzesResponse, linksResponse, historyResponse, dictionaryResponse]) => {
         if (!active) return;
+        setClasses(classesResponse.data || []);
         setMaterials((materialsResponse.data || []).map(mapTeacherMaterial));
         setQuizzes((quizzesResponse.data || []).map(mapTeacherQuiz));
         setConnections((linksResponse.data || []).map(mapLinkRequest));
@@ -443,9 +454,9 @@ export default function TeacherDashboard({ user, onLogout }) {
   // Daftar Menu Sidebar (persis sesuai desain expanded sidebar)
   const navItems = [
     { id: 'beranda', label: 'Beranda', icon: 'lucide:home' },
+    { id: 'refine', label: 'Hearo Refine', icon: 'lucide:sparkles' },
     { id: 'kamus', label: 'Kamus', icon: 'lucide:book-open' },
-    { id: 'materi', label: 'Materi', icon: 'lucide:book-marked' },
-    { id: 'quiz', label: 'Quiz', icon: 'lucide:help-circle' },
+    { id: 'kelas', label: 'Kelas', icon: 'lucide:users-round' },
     { id: 'riwayat', label: 'Riwayat Belajar', icon: 'lucide:file-edit' },
     { id: 'hubungkan', label: 'Hubungkan', icon: 'lucide:users' },
     { id: 'profil', label: 'Pengaturan & Profil', icon: 'lucide:settings' },
@@ -457,19 +468,18 @@ export default function TeacherDashboard({ user, onLogout }) {
       title: 'Beranda',
       subtitle: 'Selamat datang di ruang belajar interaktifmu',
     },
+    refine: {
+      title: 'Hearo Refine',
+      subtitle: 'Rapikan susunan kalimat isyarat menjadi bahasa Indonesia yang terstruktur.',
+    },
     kamus: {
       title: 'Kamus Bahasa Isyarat',
       subtitle:
         'Eksplorasi ribuan kosakata SIBI dan BISINDO dengan panduan visual...',
     },
-    materi: {
-      title: 'Materi Belajar',
-      subtitle:
-        'Eksplorasi modul pembelajaran bahasa isyarat BISINDO & struktur SPOK',
-    },
-    quiz: {
-      title: 'Arena Kuis',
-      subtitle: 'Buat kuis evaluasi untuk menguji pemahaman murid',
+    kelas: {
+      title: 'Kelas',
+      subtitle: 'Buka kelas untuk mengelola materi, kuis, dan anggota.',
     },
     riwayat: {
       title: 'Riwayat Belajar',
@@ -560,10 +570,24 @@ export default function TeacherDashboard({ user, onLogout }) {
         ? b.timestamp - a.timestamp
         : a.timestamp - b.timestamp
     );
+  const selectedClass = classes.find(
+    (kelas) => String(kelas.id_kelas) === selectedClassId
+  );
+  const selectedClassMaterials = filteredMaterials.filter(
+    (material) => String(material.id_kelas) === selectedClassId
+  );
+  const selectedClassQuizzes = quizzes.filter(
+    (quiz) => String(quiz.id_kelas) === selectedClassId
+  );
 
   const openAddMaterial = () => {
     setApiError('');
-    setMaterialForm({ title: '', description: '', file: null });
+    setMaterialForm({
+      title: '',
+      description: '',
+      file: null,
+      classId: selectedClassId || (classes[0] ? String(classes[0].id_kelas) : ''),
+    });
     setMaterialModal({ mode: 'add' });
   };
 
@@ -573,6 +597,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       title: item.title,
       description: item.description,
       file: null,
+      classId: String(item.id_kelas || ''),
     });
     setMaterialModal({ mode: 'edit', item });
   };
@@ -603,6 +628,10 @@ export default function TeacherDashboard({ user, onLogout }) {
       setApiError('Judul materi wajib diisi.');
       return;
     }
+    if (!materialForm.classId) {
+      setApiError('Pilih kelas untuk materi ini.');
+      return;
+    }
     if (!materialForm.file && !editingItem?.filePath) {
       setApiError('Pilih file materi sebelum menerbitkan.');
       return;
@@ -610,6 +639,7 @@ export default function TeacherDashboard({ user, onLogout }) {
 
     const body = new FormData();
     body.append('judul', materialForm.title.trim());
+    body.append('id_kelas', materialForm.classId);
     body.append('deskripsi', materialForm.description.trim());
     if (materialForm.file) body.append('file', materialForm.file);
     if (editingItem) body.append('_method', 'PUT');
@@ -655,6 +685,10 @@ export default function TeacherDashboard({ user, onLogout }) {
   // ==========================================================================
   const handleQuizDetailsNext = (e) => {
     e.preventDefault();
+    if (!quizForm.classId) {
+      setQuizFormError('Pilih kelas untuk kuis ini.');
+      return;
+    }
     if (!quizForm.materialId) {
       setQuizFormError('Pilih materi untuk kuis ini.');
       return;
@@ -717,6 +751,7 @@ export default function TeacherDashboard({ user, onLogout }) {
         method: 'POST',
         body: {
           id_materi: Number(quizForm.materialId),
+          id_kelas: Number(quizForm.classId),
           judul: quizForm.title.trim(),
           skor_lulus: Number(quizForm.passingScore),
           soal: questions.map((question) => ({
@@ -727,9 +762,7 @@ export default function TeacherDashboard({ user, onLogout }) {
         },
       });
       setQuizzes((current) => [mapTeacherQuiz(response.data), ...current]);
-      setQuizForm(createQuizForm(
-        materials[0] ? String(materials[0].id) : ''
-      ));
+      setQuizForm(createQuizForm());
       closeAddQuiz();
       setApiError('');
       showToast('Kuis evaluasi berhasil ditambahkan.');
@@ -751,12 +784,52 @@ export default function TeacherDashboard({ user, onLogout }) {
   };
 
   const openAddQuiz = () => {
-    setQuizForm(createQuizForm(
-      materials[0] ? String(materials[0].id) : ''
-    ));
+    const classId = selectedClassId || (classes[0] ? String(classes[0].id_kelas) : '');
+    const classMaterial = materials.find((item) => String(item.id_kelas) === classId);
+    setQuizForm(createQuizForm(classId, classMaterial ? String(classMaterial.id) : ''));
     setQuizFormError('');
     setQuizStep(1);
     setShowAddQuizModal(true);
+  };
+
+  const handleCreateClass = async (event) => {
+    event.preventDefault();
+    if (!newClassName.trim()) return;
+
+    try {
+      const response = await apiRequest('/kelas', {
+        method: 'POST',
+        body: { nama: newClassName.trim() },
+      });
+      setClasses((current) => [...current, response.data]);
+      setSelectedClassId(String(response.data.id_kelas));
+      setClassTab('stream');
+      setActiveNav('kelas');
+      setNewClassName('');
+      showToast('Kelas berhasil dibuat. Bagikan kode kelas kepada murid.');
+    } catch (error) {
+      setApiError(`Kelas gagal dibuat: ${error.message}`);
+    }
+  };
+
+  const handleAddTeacher = async (event, kelas) => {
+    event.preventDefault();
+    const email = (teacherEmailByClass[kelas.id_kelas] || '').trim();
+    if (!email) return;
+
+    try {
+      const response = await apiRequest(`/kelas/${kelas.id_kelas}/guru`, {
+        method: 'POST',
+        body: { email },
+      });
+      setClasses((current) => current.map((item) =>
+        item.id_kelas === kelas.id_kelas ? response.data : item
+      ));
+      setTeacherEmailByClass((current) => ({ ...current, [kelas.id_kelas]: '' }));
+      showToast('Guru berhasil ditambahkan ke kelas.');
+    } catch (error) {
+      setApiError(`Guru gagal ditambahkan: ${error.message}`);
+    }
   };
 
   // ==========================================================================
@@ -806,17 +879,31 @@ export default function TeacherDashboard({ user, onLogout }) {
     };
   });
 
+  const studentAverageScore = studentSummaries.length
+    ? Math.round(studentSummaries.reduce((total, student) => total + student.avgScore, 0) / studentSummaries.length)
+    : 0;
+  const studentsMeetingTarget = studentSummaries.filter((student) => student.avgScore >= 70).length;
+  const studentTargetRate = studentSummaries.length
+    ? Math.round((studentsMeetingTarget / studentSummaries.length) * 100)
+    : 0;
+  const studentsNeedingSupport = [...studentSummaries]
+    .filter((student) => student.avgScore < 70)
+    .sort((left, right) => left.avgScore - right.avgScore);
+
   const classScores = quizResults.reduce((classes, result) => {
     if (!result.kelas) return classes;
     classes[result.kelas] ||= [];
     classes[result.kelas].push(result.score);
     return classes;
   }, {});
-  const classChartData = Object.entries(classScores).map(([kelas, scores], index) => ({
+  const allClassChartData = Object.entries(classScores).map(([kelas, scores], index) => ({
     kelas,
     nilai: Math.round(scores.reduce((total, score) => total + score, 0) / scores.length),
     barColor: ['bg-[#007EDA]', 'bg-[#004C8C]', 'bg-[#FCD34D]'][index % 3],
   }));
+  const classChartData = selectedClassFilter === 'Semua Kelas'
+    ? allClassChartData
+    : allClassChartData.filter((item) => item.kelas === selectedClassFilter);
   const passRate = quizResults.length
     ? Math.round((quizResults.filter((result) => result.status === 'LULUS').length / quizResults.length) * 100)
     : 0;
@@ -925,7 +1012,12 @@ export default function TeacherDashboard({ user, onLogout }) {
     }
   };
 
-  const currentHeader = headerMeta[activeNav] || headerMeta.beranda;
+  const currentHeader = activeNav === 'kelas' && selectedClass
+    ? {
+        title: selectedClass.nama,
+        subtitle: 'Materi, kuis, dan anggota kelas.',
+      }
+    : headerMeta[activeNav] || headerMeta.beranda;
 
   return (
     <div className="min-h-screen min-w-0 bg-[#EEF4FF] text-[#102A43] flex font-['Montserrat',sans-serif] antialiased">
@@ -983,6 +1075,37 @@ export default function TeacherDashboard({ user, onLogout }) {
             )}
           </div>
 
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobileMenuOpen) {
+                setIsMobileMenuOpen(false);
+              } else {
+                setSidebarExpanded(!sidebarExpanded);
+              }
+            }}
+            title={isSidebarExpanded ? 'Tutup Menu' : 'Perluas Menu'}
+            aria-label={isSidebarExpanded ? 'Tutup menu' : 'Perluas menu'}
+            aria-expanded={isSidebarExpanded}
+            className={`w-full flex items-center ${
+              isSidebarExpanded
+                ? 'px-4 py-2.5 justify-between bg-white/15 hover:bg-white/20'
+                : 'w-11 h-10 mx-auto justify-center bg-white/10 hover:bg-white/20'
+            } rounded-xl text-white transition cursor-pointer`}
+          >
+            {isSidebarExpanded ? (
+              <>
+                <span className="inline-flex items-center gap-2 text-xs font-bold">
+                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
+                  <span>Tutup Menu</span>
+                </span>
+                <Icon icon="lucide:chevrons-left" className="w-4 h-4 opacity-75" />
+              </>
+            ) : (
+              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
+            )}
+          </button>
+
           <nav className="space-y-2 w-full">
             {navItems.map((item) => {
               const isActive = activeNav === item.id;
@@ -992,6 +1115,10 @@ export default function TeacherDashboard({ user, onLogout }) {
                   type="button"
                   onClick={() => {
                     setActiveNav(item.id);
+                    if (item.id === 'kelas') {
+                      setSelectedClassId('');
+                      setClassTab('stream');
+                    }
                     setIsMobileMenuOpen(false);
                   }}
                   title={item.label}
@@ -1015,8 +1142,8 @@ export default function TeacherDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar & Tutup/Perluas Menu */}
-        <div className="space-y-3 w-full pt-4 border-t border-white/15">
+        {/* Bagian Bawah: Keluar */}
+        <div className="w-full pt-4 border-t border-white/15">
           <button
             type="button"
             onClick={() => onLogout?.()}
@@ -1030,38 +1157,6 @@ export default function TeacherDashboard({ user, onLogout }) {
             <Icon icon="lucide:log-out" className="w-5 h-5 shrink-0" />
             {isSidebarExpanded && (
               <span className="text-xs font-semibold">Keluar</span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (isMobileMenuOpen) {
-                setIsMobileMenuOpen(false);
-              } else {
-                setSidebarExpanded(!sidebarExpanded);
-              }
-            }}
-            title={isSidebarExpanded ? 'Tutup Menu' : 'Perluas Menu'}
-            className={`w-full flex items-center ${
-              isSidebarExpanded
-                ? 'px-4 py-2.5 justify-between bg-white/15 hover:bg-white/20'
-                : 'w-11 h-10 mx-auto justify-center bg-white/10 hover:bg-white/20'
-            } rounded-xl text-white transition cursor-pointer`}
-          >
-            {isSidebarExpanded ? (
-              <>
-                <span className="inline-flex items-center gap-2 text-xs font-bold">
-                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
-                  <span>Tutup Menu</span>
-                </span>
-                <Icon
-                  icon="lucide:chevrons-left"
-                  className="w-4 h-4 opacity-75"
-                />
-              </>
-            ) : (
-              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
             )}
           </button>
         </div>
@@ -1149,10 +1244,12 @@ export default function TeacherDashboard({ user, onLogout }) {
           )}
 
           {/* ================================================================
-              TAB 1: BERANDA GURU
+              BERANDA GURU & HEARO REFINE
              ================================================================ */}
-          {activeNav === 'beranda' && (
+          {(activeNav === 'beranda' || activeNav === 'refine') && (
             <>
+              {activeNav === 'beranda' && (
+                <>
               {/* Hero Welcome Banner */}
               <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-8">
                 <div className="inline-flex items-center gap-2 text-xs font-medium text-slate-500">
@@ -1160,7 +1257,14 @@ export default function TeacherDashboard({ user, onLogout }) {
                     icon="lucide:calendar"
                     className="w-3.5 h-3.5 text-slate-400"
                   />
-                  <span>Kamis, 18 Oktober 2026 • Semester Ganjil 2026/2027</span>
+                  <span>
+                    {new Date().toLocaleDateString('id-ID', {
+                      weekday: 'long',
+                      day: 'numeric',
+                      month: 'long',
+                      year: 'numeric',
+                    })}
+                  </span>
                 </div>
 
                 <h2 className="text-2xl md:text-[28px] font-extrabold text-[#102A43] mt-2 leading-tight">
@@ -1194,12 +1298,9 @@ export default function TeacherDashboard({ user, onLogout }) {
                       Siswa dengan hasil kuis
                     </div>
                   </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#007EDA] rounded-full"
-                      style={{ width: `${Math.min(100, studentSummaries.length * 10)}%` }}
-                    ></div>
-                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    {quizResults.length} hasil kuis tercatat
+                  </p>
                 </div>
 
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between space-y-5">
@@ -1220,12 +1321,9 @@ export default function TeacherDashboard({ user, onLogout }) {
                       Materi Pembelajaran
                     </div>
                   </div>
-                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-[#007EDA] rounded-full"
-                      style={{ width: `${Math.min(100, materials.length * 10)}%` }}
-                    ></div>
-                  </div>
+                  <p className="text-[11px] text-slate-500">
+                    Tersedia di {classes.length} kelas
+                  </p>
                 </div>
 
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between space-y-5">
@@ -1254,8 +1352,10 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </div>
                 </div>
               </section>
+                </>
+              )}
 
-              {/* Hearo Refine Studio */}
+              {activeNav === 'refine' && (
               <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-7 space-y-4">
                 <div>
                   <div className="flex flex-wrap items-center gap-2.5">
@@ -1401,6 +1501,105 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </button>
                 </div>
               </section>
+              )}
+
+              {activeNav === 'beranda' && (
+                <>
+              <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-7 space-y-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#102A43]">
+                      Perkembangan Siswa
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Ringkasan nilai kuis dan siswa yang memerlukan pendampingan.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('riwayat')}
+                    className="text-xs font-bold text-[#007EDA] hover:underline"
+                  >
+                    Lihat riwayat belajar
+                  </button>
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-3">
+                  <article className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
+                    <div
+                      role="img"
+                      aria-label={`Rata-rata nilai siswa ${studentAverageScore} persen`}
+                      className="grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full"
+                      style={{
+                        background: `conic-gradient(#007EDA ${Math.min(studentAverageScore, 100)}%, #E2E8F0 ${Math.min(studentAverageScore, 100)}% 100%)`,
+                      }}
+                    >
+                      <div className="grid h-[68px] w-[68px] place-items-center rounded-full bg-white text-lg font-extrabold text-[#102A43]">
+                        {studentAverageScore}%
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-500">Rata-rata nilai</p>
+                      <p className="mt-1 text-sm font-extrabold text-[#102A43]">
+                        {studentSummaries.length} siswa memiliki hasil
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">Rata-rata nilai kuis per siswa</p>
+                    </div>
+                  </article>
+
+                  <article className="flex items-center gap-4 rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
+                    <div
+                      role="img"
+                      aria-label={`${studentTargetRate} persen siswa mencapai nilai minimal 70`}
+                      className="grid h-[88px] w-[88px] shrink-0 place-items-center rounded-full"
+                      style={{
+                        background: `conic-gradient(#16A34A ${studentTargetRate}%, #E2E8F0 ${studentTargetRate}% 100%)`,
+                      }}
+                    >
+                      <div className="grid h-[68px] w-[68px] place-items-center rounded-full bg-white text-lg font-extrabold text-[#102A43]">
+                        {studentTargetRate}%
+                      </div>
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-slate-500">Mencapai target (≥70)</p>
+                      <p className="mt-1 text-sm font-extrabold text-[#102A43]">
+                        {studentsMeetingTarget} dari {studentSummaries.length} siswa
+                      </p>
+                      <p className="mt-1 text-[11px] text-slate-500">Berdasarkan rata-rata nilai masing-masing</p>
+                    </div>
+                  </article>
+
+                  <article className="rounded-xl border border-slate-200/80 bg-[#F8FAFC] p-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <p className="text-xs font-bold text-slate-500">Perlu pendampingan</p>
+                        <p className="mt-1 text-sm font-extrabold text-[#102A43]">
+                          {studentsNeedingSupport.length} siswa di bawah target
+                        </p>
+                      </div>
+                      <Icon icon="lucide:heart-handshake" className="h-5 w-5 text-amber-500" />
+                    </div>
+                    {studentsNeedingSupport.length > 0 ? (
+                      <ul className="mt-3 space-y-2">
+                        {studentsNeedingSupport.slice(0, 3).map((student) => (
+                          <li key={student.id} className="flex items-center justify-between gap-3 text-xs">
+                            <span className="truncate font-semibold text-[#102A43]">{student.name}</span>
+                            <span className="shrink-0 rounded-full bg-amber-100 px-2 py-1 font-bold text-amber-800">
+                              {student.avgScore}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="mt-3 text-[11px] leading-relaxed text-slate-500">
+                        {studentSummaries.length
+                          ? 'Semua siswa dengan hasil kuis sudah mencapai target.'
+                          : 'Data perkembangan muncul setelah siswa mengerjakan kuis.'}
+                      </p>
+                    )}
+                  </article>
+                </div>
+              </section>
 
               {/* Grafik Rata-rata Nilai & Aksi Cepat */}
               <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1413,24 +1612,23 @@ export default function TeacherDashboard({ user, onLogout }) {
                           className="w-4 h-4 text-[#007EDA]"
                         />
                         <h3 className="text-base font-extrabold text-[#102A43]">
-                          Rata-rata Nilai Kuis per Level
+                          Rata-rata Nilai Kuis per Kelas
                         </h3>
                       </div>
                       <p className="text-xs text-slate-500 mt-1">
-                        Perbandingan pemahaman sintaksis SPOK antar tingkat
-                        kemahiran
+                        Perbandingan nilai rata-rata antar kelas berdasarkan hasil kuis.
                       </p>
                     </div>
 
                     <select
-                      value={selectedSemester}
-                      onChange={(e) => setSelectedSemester(e.target.value)}
+                      value={selectedClassFilter}
+                      onChange={(e) => setSelectedClassFilter(e.target.value)}
                       className="bg-[#F4F7FB] border border-slate-200/80 text-xs font-bold text-[#102A43] px-3.5 py-2 rounded-xl focus:outline-none focus:border-[#007EDA] cursor-pointer"
                     >
-                      <option>Semester Ini (Semua Kelas)</option>
-                      <option>Kelas 10-A</option>
-                      <option>Kelas 11-A</option>
-                      <option>Kelas 12-A</option>
+                      <option>Semua Kelas</option>
+                      {allClassChartData.map((item) => (
+                        <option key={item.kelas} value={item.kelas}>{item.kelas}</option>
+                      ))}
                     </select>
                   </div>
 
@@ -1462,7 +1660,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                       <div className="flex-1 h-full border-b border-slate-300 relative flex items-end justify-around px-4">
                         <div
                           className="absolute left-0 right-0 border-t-2 border-dashed border-rose-400 pointer-events-none flex justify-end"
-                          style={{ bottom: '50%' }}
+                          style={{ bottom: `${((70 - 30) / 70) * 100}%` }}
                         >
                           <span className="text-[9px] font-extrabold text-rose-500 bg-white px-1.5 -mt-2.5">
                             KKM 70
@@ -1505,7 +1703,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </div>
                   {classChartData.length === 0 && (
                     <p className="text-center text-xs text-slate-500">
-                      Grafik akan tampil setelah siswa menyelesaikan kuis.
+                      Grafik akan tampil setelah siswa menyelesaikan kuis di kelas yang dipilih.
                     </p>
                   )}
 
@@ -1515,15 +1713,10 @@ export default function TeacherDashboard({ user, onLogout }) {
                       className="w-4 h-4 text-[#007EDA] shrink-0 mt-0.5"
                     />
                     <p>
-                      <strong className="text-[#102A43]">
-                        Catatan Diagnostik Guru:
-                      </strong>{' '}
-                      Siswa di level Mahir memerlukan pendampingan intensif pada
-                      materi{' '}
-                      <span className="text-[#007EDA] font-semibold">
-                        Kalimat Inversi BISINDO ke Bahasa Baku formal.
-                      </span>{' '}
-                      Rekomendasi modul visual interaktif telah disiapkan.
+                      <strong className="text-[#102A43]">Ringkasan capaian:</strong>{' '}
+                      {studentSummaries.length
+                        ? `${studentsNeedingSupport.length} dari ${studentSummaries.length} siswa memiliki rata-rata nilai di bawah target 70.`
+                        : 'Data diagnostik akan tersedia setelah siswa menyelesaikan kuis.'}
                     </p>
                   </div>
                 </div>
@@ -1549,8 +1742,8 @@ export default function TeacherDashboard({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveNav('materi');
-                        openAddMaterial();
+                        setActiveNav('kelas');
+                        setSelectedClassId('');
                       }}
                       className="w-full bg-[#007EDA] hover:bg-[#0068B8] text-white rounded-2xl p-4 text-left flex items-center justify-between gap-3 shadow-xs transition cursor-pointer group"
                     >
@@ -1560,10 +1753,10 @@ export default function TeacherDashboard({ user, onLogout }) {
                         </div>
                         <div>
                           <div className="text-sm font-extrabold leading-snug">
-                            Tambah Materi Baru
+                            Kelola Materi Kelas
                           </div>
                           <p className="text-[11px] text-sky-100 mt-1 leading-relaxed">
-                            Unggah materi SPOK SIBI/BISINDO
+                            Buka kelas untuk menambahkan materi
                           </p>
                         </div>
                       </div>
@@ -1576,8 +1769,8 @@ export default function TeacherDashboard({ user, onLogout }) {
                     <button
                       type="button"
                       onClick={() => {
-                        setActiveNav('quiz');
-                        openAddQuiz();
+                        setActiveNav('kelas');
+                        setSelectedClassId('');
                       }}
                       className="w-full bg-[#F8FAFC] hover:bg-[#EEF4FF] border border-slate-200/90 text-[#102A43] rounded-2xl p-4 text-left flex items-center justify-between gap-3 transition cursor-pointer group"
                     >
@@ -1587,10 +1780,10 @@ export default function TeacherDashboard({ user, onLogout }) {
                         </div>
                         <div>
                           <div className="text-sm font-extrabold leading-snug">
-                            Buat Kuis Baru
+                            Kelola Kuis Kelas
                           </div>
                           <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
-                            Format pilihan ganda & susun kata ramah Tuli
+                            Buka kelas untuk menambahkan kuis
                           </p>
                         </div>
                       </div>
@@ -1781,6 +1974,8 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </table>
                 </div>
               </section>
+                </>
+              )}
             </>
           )}
 
@@ -1864,7 +2059,211 @@ export default function TeacherDashboard({ user, onLogout }) {
           {/* ================================================================
               TAB 3: MATERI BELAJAR
              ================================================================ */}
-          {activeNav === 'materi' && (
+          {activeNav === 'kelas' && !selectedClassId && (
+            <div className="space-y-5">
+              <form onSubmit={handleCreateClass} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                <h2 className="text-lg font-extrabold text-[#102A43]">Buat kelas baru</h2>
+                <p className="mt-1 text-sm text-slate-500">
+                  Murid dapat bergabung menggunakan kode kelas. Guru lain dapat ditambahkan melalui email.
+                </p>
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+                  <input
+                    value={newClassName}
+                    onChange={(event) => setNewClassName(event.target.value)}
+                    required
+                    maxLength={100}
+                    aria-label="Nama kelas"
+                    placeholder="Contoh: Bahasa Isyarat - Kelas A"
+                    className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm focus:border-[#007EDA] focus:outline-none"
+                  />
+                  <button type="submit" className="rounded-xl bg-[#007EDA] px-5 py-3 text-sm font-bold text-white">
+                    Buat Kelas
+                  </button>
+                </div>
+              </form>
+
+              {classes.map((kelas) => (
+                <article key={kelas.id_kelas} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+                  <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                    <div>
+                      <h3 className="text-lg font-extrabold text-[#102A43]">{kelas.nama}</h3>
+                      <p className="mt-1 text-sm text-slate-500">{(kelas.siswa || []).length} murid</p>
+                    </div>
+                    <div className="rounded-xl bg-[#EEF4FF] px-4 py-3">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Kode gabung murid</p>
+                      <p className="mt-1 font-mono text-lg font-extrabold tracking-[0.2em] text-[#007EDA]">
+                        {kelas.kode_gabung}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedClassId(String(kelas.id_kelas));
+                      setClassTab('stream');
+                    }}
+                    className="mt-4 rounded-lg bg-[#007EDA] px-4 py-2.5 text-xs font-bold text-white"
+                  >
+                    Buka kelas
+                  </button>
+
+                </article>
+              ))}
+              {classes.length === 0 && (
+                <p className="rounded-2xl bg-white p-6 text-sm text-slate-500">Belum ada kelas. Buat kelas agar dapat membagikan materi dan kuis.</p>
+              )}
+            </div>
+          )}
+
+          {activeNav === 'kelas' && selectedClass && (
+            <section className="space-y-5">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-7">
+                <button
+                  type="button"
+                  onClick={() => setSelectedClassId('')}
+                  className="mb-4 text-xs font-bold text-[#007EDA] hover:underline"
+                >
+                  ← Semua kelas
+                </button>
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+                  <div>
+                    <h2 className="text-2xl font-extrabold text-[#102A43]">{selectedClass.nama}</h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      {selectedClass.siswa?.length || 0} murid · {(selectedClass.guru || []).length} guru
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-[#EEF4FF] px-4 py-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Kode gabung murid</p>
+                    <p className="mt-1 font-mono text-lg font-extrabold tracking-[0.2em] text-[#007EDA]">
+                      {selectedClass.kode_gabung}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex gap-2 overflow-x-auto rounded-xl bg-white p-2">
+                {[
+                  ['stream', 'Stream', 'lucide:layout-list'],
+                  ['materi', 'Materi', 'lucide:book-open'],
+                  ['quiz', 'Kuis', 'lucide:clipboard-check'],
+                  ['anggota', 'Anggota', 'lucide:users-round'],
+                ].map(([tab, label, icon]) => (
+                  <button
+                    type="button"
+                    key={tab}
+                    onClick={() => setClassTab(tab)}
+                    className={`inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-xs font-bold ${
+                      classTab === tab ? 'bg-[#007EDA] text-white' : 'text-slate-600 hover:bg-[#EEF4FF]'
+                    }`}
+                  >
+                    <Icon icon={icon} className="h-4 w-4" />
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {classTab === 'stream' && (
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClassTab('materi');
+                        openAddMaterial();
+                      }}
+                      className="rounded-xl bg-[#FCD34D] px-4 py-2.5 text-xs font-bold text-[#102A43]"
+                    >
+                      + Tambah materi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setClassTab('quiz');
+                        openAddQuiz();
+                      }}
+                      disabled={!selectedClassMaterials.length}
+                      className="rounded-xl bg-[#007EDA] px-4 py-2.5 text-xs font-bold text-white disabled:opacity-50"
+                    >
+                      + Buat kuis
+                    </button>
+                  </div>
+                  {selectedClassMaterials.map((material) => (
+                    <button
+                      type="button"
+                      key={`material-${material.id}`}
+                      onClick={() => setClassTab('materi')}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left"
+                    >
+                      <Icon icon="lucide:book-open" className="h-5 w-5 text-[#007EDA]" />
+                      <span>
+                        <strong className="block text-sm text-[#102A43]">{material.title}</strong>
+                        <span className="text-xs text-slate-500">Materi kelas</span>
+                      </span>
+                    </button>
+                  ))}
+                  {selectedClassQuizzes.map((quiz) => (
+                    <button
+                      type="button"
+                      key={`quiz-${quiz.id}`}
+                      onClick={() => setClassTab('quiz')}
+                      className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-4 text-left"
+                    >
+                      <Icon icon="lucide:clipboard-check" className="h-5 w-5 text-amber-500" />
+                      <span>
+                        <strong className="block text-sm text-[#102A43]">{quiz.title}</strong>
+                        <span className="text-xs text-slate-500">Kuis kelas</span>
+                      </span>
+                    </button>
+                  ))}
+                  {!selectedClassMaterials.length && !selectedClassQuizzes.length && (
+                    <p className="rounded-xl bg-white p-5 text-sm text-slate-500">
+                      Belum ada materi atau kuis di kelas ini.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {classTab === 'anggota' && (
+                <div className="rounded-2xl border border-slate-200 bg-white p-5">
+                  <h3 className="font-bold text-[#102A43]">Guru</h3>
+                  <ul className="mt-2 space-y-2 text-sm text-slate-600">
+                    {(selectedClass.guru || []).map((teacher) => (
+                      <li key={teacher.id_guru}>{teacher.nama} · {teacher.email}</li>
+                    ))}
+                  </ul>
+                  <form onSubmit={(event) => handleAddTeacher(event, selectedClass)} className="mt-4 flex gap-2">
+                    <input
+                      type="email"
+                      required
+                      value={teacherEmailByClass[selectedClass.id_kelas] || ''}
+                      onChange={(event) => setTeacherEmailByClass((current) => ({
+                        ...current,
+                        [selectedClass.id_kelas]: event.target.value,
+                      }))}
+                      placeholder="Email akun guru"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+                    />
+                    <button type="submit" className="rounded-lg bg-[#FCD34D] px-3 py-2 text-xs font-bold text-[#102A43]">
+                      Tambah Guru
+                    </button>
+                  </form>
+
+                  <h3 className="mt-6 font-bold text-[#102A43]">Murid</h3>
+                  {selectedClass.siswa?.length ? (
+                    <ul className="mt-2 space-y-2 text-sm text-slate-600">
+                      {selectedClass.siswa.map((student) => (
+                        <li key={student.id_siswa}>{student.nama} · {student.nisn}</li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-sm text-slate-500">Belum ada murid. Bagikan kode kelas untuk mengundang murid.</p>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
+
+          {activeNav === 'kelas' && selectedClass && classTab === 'materi' && (
             <div className="space-y-5">
               {/* Bar Tombol Atas */}
               <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1875,10 +2274,11 @@ export default function TeacherDashboard({ user, onLogout }) {
                 <button
                   type="button"
                   onClick={openAddMaterial}
+                  disabled={classes.length === 0}
                   className="bg-[#FCD34D] hover:bg-[#FBBF24] text-[#102A43] text-xs font-extrabold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-2xs transition cursor-pointer"
                 >
                   <Icon icon="lucide:plus" className="w-4 h-4" />
-                  <span>Upload Materi Baru</span>
+                  <span>{classes.length ? 'Upload Materi Baru' : 'Buat Kelas untuk Menambah Materi'}</span>
                 </button>
               </div>
 
@@ -1917,12 +2317,12 @@ export default function TeacherDashboard({ user, onLogout }) {
 
               {/* Card Daftar Modul PDF */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-200/80 overflow-hidden">
-                {filteredMaterials.length === 0 ? (
+                {selectedClassMaterials.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400 font-medium">
                     Materi pembelajaran tidak ditemukan.
                   </div>
                 ) : (
-                  filteredMaterials.map((item) => (
+                  selectedClassMaterials.map((item) => (
                     <div
                       key={item.id}
                       className="p-5 flex items-center justify-between gap-4 hover:bg-[#F8FAFC] transition"
@@ -1942,6 +2342,9 @@ export default function TeacherDashboard({ user, onLogout }) {
                             />
                             <span>{item.date}</span>
                           </div>
+                          {item.kelasNama && (
+                            <p className="mt-1 text-[11px] font-semibold text-[#007EDA]">Kelas: {item.kelasNama}</p>
+                          )}
                         </div>
                       </div>
 
@@ -1975,33 +2378,34 @@ export default function TeacherDashboard({ user, onLogout }) {
           {/* ================================================================
               TAB 4: ARENA KUIS
              ================================================================ */}
-          {activeNav === 'quiz' && (
+          {activeNav === 'kelas' && selectedClass && classTab === 'quiz' && (
             <div className="space-y-5">
               {/* Subheader & Tombol Tambah Kuis */}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-600">
-                  {quizzes.length} kuis tersedia
+                  {selectedClassQuizzes.length} kuis tersedia
                 </span>
 
                 <button
                   type="button"
                   onClick={openAddQuiz}
+                  disabled={!selectedClassMaterials.length}
                   className="bg-[#007EDA] hover:bg-[#0068B8] text-white text-xs font-bold px-5 py-2.5 rounded-xl inline-flex items-center gap-2 shadow-xs transition cursor-pointer"
                 >
                   <Icon icon="lucide:plus" className="w-4 h-4" />
-                  <span>Tambah Kuis</span>
+                  <span>{selectedClassMaterials.length ? 'Tambah Kuis' : 'Tambahkan materi terlebih dahulu'}</span>
                 </button>
               </div>
 
               {/* Daftar Kuis */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-200/80 overflow-hidden">
-                {quizzes.length === 0 ? (
+                {selectedClassQuizzes.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400 font-medium">
                     Belum ada kuis evaluasi. Klik "+ Tambah Kuis" untuk
                     membuatnya.
                   </div>
                 ) : (
-                  quizzes.map((quiz) => (
+                  selectedClassQuizzes.map((quiz) => (
                     <div
                       key={quiz.id}
                       className="p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:bg-[#F8FAFC] transition"
@@ -2015,6 +2419,9 @@ export default function TeacherDashboard({ user, onLogout }) {
                           <p className="text-xs text-slate-500">
                             {quiz.material}
                           </p>
+                          {quiz.kelasNama && (
+                            <p className="text-xs font-semibold text-[#007EDA]">Kelas: {quiz.kelasNama}</p>
+                          )}
                           <div className="pt-0.5">
                             <span className="inline-flex items-center gap-1.5 bg-[#EEF4FF] text-[#007EDA] text-[11px] font-bold px-3 py-1 rounded-full">
                               <Icon icon="lucide:target" className="w-3.5 h-3.5" />
@@ -3031,6 +3438,12 @@ export default function TeacherDashboard({ user, onLogout }) {
             </div>
 
             <form onSubmit={handleSaveMaterial} className="space-y-4">
+              <div>
+                <p className="mb-1.5 text-sm font-bold text-[#102A43]">Materi untuk kelas</p>
+                <p className="rounded-xl bg-[#EEF4FF] px-3.5 py-3 text-sm font-semibold text-[#007EDA]">
+                  {classes.find((kelas) => String(kelas.id_kelas) === materialForm.classId)?.nama || 'Pilih kelas terlebih dahulu'}
+                </p>
+              </div>
               <label
                 onDragOver={(event) => event.preventDefault()}
                 onDrop={(event) => {
@@ -3179,6 +3592,12 @@ export default function TeacherDashboard({ user, onLogout }) {
             {quizStep === 1 ? (
               <form onSubmit={handleQuizDetailsNext} className="space-y-4">
                 <div>
+                  <p className="mb-1.5 text-sm font-bold text-[#102A43]">Kuis untuk kelas</p>
+                  <p className="rounded-xl bg-[#EEF4FF] px-3.5 py-3 text-sm font-semibold text-[#007EDA]">
+                    {classes.find((kelas) => String(kelas.id_kelas) === quizForm.classId)?.nama || 'Pilih kelas terlebih dahulu'}
+                  </p>
+                </div>
+                <div>
                   <label htmlFor="quiz-material" className="block text-sm font-bold text-[#102A43] mb-1.5">
                     Materi *
                   </label>
@@ -3190,11 +3609,13 @@ export default function TeacherDashboard({ user, onLogout }) {
                     className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                   >
                     <option value="">Pilih materi</option>
-                    {materials.map((material) => (
+                    {materials
+                      .filter((material) => String(material.id_kelas) === quizForm.classId)
+                      .map((material) => (
                       <option key={material.id} value={material.id}>
                         {material.title}
                       </option>
-                    ))}
+                      ))}
                   </select>
                 </div>
 

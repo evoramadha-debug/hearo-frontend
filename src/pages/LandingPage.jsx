@@ -209,8 +209,8 @@ const SIBI_DETAILS = {
 
 const NAV_ITEMS = [
   { id: 'beranda', label: 'Beranda' },
-  { id: 'kamus', label: 'Kamus' },
   { id: 'fitur', label: 'Fitur' },
+  { id: 'kamus', label: 'Kamus' },
   { id: 'aplikasi', label: 'Aplikasi' },
   { id: 'tentang', label: 'Tentang' },
 ];
@@ -582,81 +582,7 @@ export default function LandingPage({
         </div>
       </section>
 
-      {/* ================= 3. KAMUS BAHASA ISYARAT ================= */}
-      <section id="kamus" className="scroll-mt-20 bg-[#EEF4FF] py-16 sm:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
-          {/* Section Header */}
-          <div className="text-center space-y-2 mb-10 sm:mb-12">
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#102A43] tracking-tight">
-              Kamus Bahasa Isyarat
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500">
-              Klik huruf atau angka untuk melihat gerakan tangannya dalam SIBI.
-            </p>
-          </div>
-
-          {/* 2-Column Dictionary Cards */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Huruf A-Z Card */}
-            <div className="lg:col-span-7 bg-white rounded-[24px] p-6 sm:p-8 shadow-xs border border-[#DCE7F9]">
-              <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[#102A43] mb-6">
-                <Icon
-                  icon="lucide:layout-grid"
-                  className="w-4 h-4 text-[#007EDA]"
-                />
-                <span>Huruf A–Z</span>
-              </div>
-
-              <div className="grid grid-cols-7 gap-2.5 sm:gap-3.5">
-                {LETTERS.map((letter) => (
-                  <button
-                    key={letter}
-                    type="button"
-                    onClick={() =>
-                      setSelectedItem({ type: 'Huruf', value: letter })
-                    }
-                    className={`aspect-square rounded-2xl bg-[#FCD34D] hover:bg-[#FBBF24] active:scale-95 text-[#102A43] font-extrabold text-sm sm:text-lg flex items-center justify-center shadow-2xs transition cursor-pointer ${
-                      letter === 'V' ? 'col-start-2' : ''
-                    }`}
-                  >
-                    {letter}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Angka 0-9 Card */}
-            <div className="lg:col-span-5 bg-white rounded-[24px] p-6 sm:p-8 shadow-xs border border-[#DCE7F9]">
-              <div className="flex items-center gap-2 text-sm sm:text-base font-bold text-[#102A43] mb-6">
-                <Icon
-                  icon="lucide:layout-grid"
-                  className="w-4 h-4 text-[#007EDA]"
-                />
-                <span>Angka 0–9</span>
-              </div>
-
-              <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
-                {NUMBERS.map((num) => (
-                  <button
-                    key={num}
-                    type="button"
-                    onClick={() =>
-                      setSelectedItem({ type: 'Angka', value: num })
-                    }
-                    className={`aspect-square rounded-2xl bg-[#FCD34D] hover:bg-[#FBBF24] active:scale-95 text-[#102A43] font-extrabold text-sm sm:text-lg flex items-center justify-center shadow-2xs transition cursor-pointer ${
-                      num === '8' ? 'col-start-2' : ''
-                    }`}
-                  >
-                    {num}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* ================= 4. FITUR UNGGULAN HEARO AI ================= */}
+      {/* ================= 3. FITUR UNGGULAN HEARO AI ================= */}
       <section id="fitur" className="scroll-mt-20 bg-white py-16 sm:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
           {/* Header */}
@@ -706,6 +632,66 @@ export default function LandingPage({
                 </button>
               </div>
             ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ================= 4. KAMUS BAHASA ISYARAT ================= */}
+      <section id="kamus" className="scroll-mt-20 bg-[#EEF4FF] py-16 sm:py-20">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-10">
+          <div className="mb-10 text-center space-y-2 sm:mb-12">
+            <h2 className="text-2xl sm:text-3xl font-extrabold text-[#102A43] tracking-tight">
+              Kamus Bahasa Isyarat
+            </h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              Klik huruf atau angka untuk melihat gerakan tangannya dalam SIBI.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+            <div className="rounded-[24px] border border-[#DCE7F9] bg-white p-6 shadow-xs sm:p-8 lg:col-span-7">
+              <div className="mb-6 flex items-center gap-2 text-sm font-bold text-[#102A43] sm:text-base">
+                <Icon icon="lucide:layout-grid" className="h-4 w-4 text-[#007EDA]" />
+                <span>Huruf A–Z</span>
+              </div>
+
+              <div className="grid grid-cols-7 gap-2.5 sm:gap-3.5">
+                {LETTERS.map((letter) => (
+                  <button
+                    key={letter}
+                    type="button"
+                    onClick={() => setSelectedItem({ type: 'Huruf', value: letter })}
+                    className={`flex aspect-square items-center justify-center rounded-2xl bg-[#FCD34D] text-sm font-extrabold text-[#102A43] shadow-2xs transition hover:bg-[#FBBF24] active:scale-95 sm:text-lg ${
+                      letter === 'V' ? 'col-start-2' : ''
+                    }`}
+                  >
+                    {letter}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="rounded-[24px] border border-[#DCE7F9] bg-white p-6 shadow-xs sm:p-8 lg:col-span-5">
+              <div className="mb-6 flex items-center gap-2 text-sm font-bold text-[#102A43] sm:text-base">
+                <Icon icon="lucide:layout-grid" className="h-4 w-4 text-[#007EDA]" />
+                <span>Angka 0–9</span>
+              </div>
+
+              <div className="grid grid-cols-4 gap-2.5 sm:gap-3.5">
+                {NUMBERS.map((num) => (
+                  <button
+                    key={num}
+                    type="button"
+                    onClick={() => setSelectedItem({ type: 'Angka', value: num })}
+                    className={`flex aspect-square items-center justify-center rounded-2xl bg-[#FCD34D] text-sm font-extrabold text-[#102A43] shadow-2xs transition hover:bg-[#FBBF24] active:scale-95 sm:text-lg ${
+                      num === '8' ? 'col-start-2' : ''
+                    }`}
+                  >
+                    {num}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -880,7 +866,7 @@ export default function LandingPage({
                 <Icon icon="lucide:ear" className="w-4 h-4" />
                 <span>MULAI SEKARANG TANPA BIAYA</span>
               </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#102A43] tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#007EDA] tracking-tight">
                 Siap Mulai Belajar?
               </h2>
               <p className="text-xs sm:text-sm text-[#102A43]/85 leading-relaxed">
@@ -949,19 +935,19 @@ export default function LandingPage({
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToSection('kamus')}
+                    onClick={() => scrollToSection('fitur')}
                     className="hover:underline cursor-pointer"
                   >
-                    Kamus SIBI
+                    Fitur
                   </button>
                 </li>
                 <li>
                   <button
                     type="button"
-                    onClick={() => scrollToSection('fitur')}
+                    onClick={() => scrollToSection('kamus')}
                     className="hover:underline cursor-pointer"
                   >
-                    Fitur
+                    Kamus SIBI
                   </button>
                 </li>
                 <li>

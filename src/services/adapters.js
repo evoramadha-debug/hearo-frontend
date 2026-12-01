@@ -20,6 +20,8 @@ export function adaptMaterial(material) {
     filePath: material.file_path || null,
     fileName: material.file_name || '',
     fileMime: material.file_mime || '',
+    id_kelas: material.id_kelas,
+    kelasNama: material.kelas?.nama || '',
   };
 }
 
@@ -43,6 +45,7 @@ export function adaptQuiz(quiz) {
 
   return {
     id: quiz.id_kuis,
+    classId: quiz.id_kelas,
     title: quiz.judul,
     topic: quiz.materi?.judul || 'Materi pembelajaran',
     level: 'Dasar',

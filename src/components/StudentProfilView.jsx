@@ -6,6 +6,7 @@ export default function StudentProfilView({
   user,
   onUpdateProfile,
   connectedParents = [],
+  enrolledClasses = [],
 }) {
   // State Orang Tua Terhubung
   // State Data Diri
@@ -13,7 +14,6 @@ export default function StudentProfilView({
     fullName: user?.name || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    kelas: user?.kelas || '',
     nisn: user?.nisn || '',
     joinedAt: user?.created_at
       ? new Date(user.created_at).toLocaleDateString('id-ID')
@@ -24,7 +24,6 @@ export default function StudentProfilView({
     fullName: profileData.fullName,
     email: profileData.email,
     phone: profileData.phone,
-    kelas: profileData.kelas,
   });
 
   const [profileFeedback, setProfileFeedback] = useState(null);
@@ -48,8 +47,7 @@ export default function StudentProfilView({
     if (
       !formData.fullName.trim() ||
       !formData.email.trim() ||
-      !formData.phone.trim() ||
-      !formData.kelas.trim()
+      !formData.phone.trim()
     ) {
       setProfileFeedback({
         type: 'error',
@@ -65,7 +63,6 @@ export default function StudentProfilView({
           nama: formData.fullName.trim(),
           email: formData.email.trim(),
           no_telepon: formData.phone.trim(),
-          kelas: formData.kelas.trim(),
         },
       });
       const updated = {
@@ -73,7 +70,6 @@ export default function StudentProfilView({
         fullName: response.data.nama,
         email: response.data.email,
         phone: response.data.no_telepon,
-        kelas: response.data.kelas,
       };
       setProfileData(updated);
       onUpdateProfile?.(updated);
@@ -177,7 +173,7 @@ export default function StudentProfilView({
             <div className="py-3.5 flex items-center justify-between">
               <span className="text-slate-400 font-medium">Kelas</span>
               <span className="font-extrabold text-[#102A43]">
-                {profileData.kelas}
+                {enrolledClasses.map((kelas) => kelas.nama).join(', ') || 'Belum bergabung'}
               </span>
             </div>
 
@@ -338,26 +334,6 @@ export default function StudentProfilView({
                 </div>
               </div>
 
-              {/* Kelas */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-[#102A43] block">
-                  Kelas <span className="text-red-500">*</span>
-                </label>
-                <div className="relative">
-                  <Icon
-                    icon="lucide:school"
-                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-                  />
-                  <input
-                    type="text"
-                    value={formData.kelas}
-                    onChange={(e) =>
-                      setFormData({ ...formData, kelas: e.target.value })
-                    }
-                    className="w-full bg-white border border-slate-200/90 rounded-xl pl-10 pr-4 py-2.5 text-xs md:text-sm font-medium text-[#102A43] focus:outline-none focus:ring-2 focus:ring-[#007EDA]/30"
-                  />
-                </div>
-              </div>
             </div>
 
             <div className="flex justify-end pt-1">

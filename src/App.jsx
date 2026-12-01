@@ -30,10 +30,7 @@ function App() {
   );
   const [loggedInUser, setLoggedInUser] = useState(null);
   const [authError, setAuthError] = useState('');
-  const [resetPrefill, setResetPrefill] = useState({
-    email: '',
-    role: 'Murid',
-  });
+  const [resetEmail, setResetEmail] = useState('');
 
   useEffect(() => {
     const token = getAccessToken();
@@ -72,15 +69,6 @@ function App() {
 
   const handleRegisterSuccess = (authData) => {
     handleAuthSuccess(authData);
-  };
-
-  // Menyamakan format role dari Login (GURU/MURID/ORANG TUA) ke Lupa Password
-  const normalizeRole = (rawRole) => {
-    if (!rawRole) return 'Murid';
-    const upper = rawRole.toUpperCase();
-    if (upper === 'GURU') return 'Guru';
-    if (upper === 'ORANG TUA' || upper === 'ORANG_TUA') return 'Orang Tua';
-    return 'Murid';
   };
 
   const handleLogout = async () => {
@@ -124,11 +112,8 @@ function App() {
         <Login
           onNavigateToRegister={() => setCurrentPage('register')}
           onNavigateToLanding={() => setCurrentPage('landing')}
-          onNavigateToForgotPassword={(email = '', role = 'Murid') => {
-            setResetPrefill({
-              email,
-              role: normalizeRole(role),
-            });
+          onNavigateToForgotPassword={(email = '') => {
+            setResetEmail(email);
             setCurrentPage('forgot-password');
           }}
           onLoginSuccess={handleLoginSuccess}
@@ -137,9 +122,11 @@ function App() {
 
       {currentPage === 'forgot-password' && (
         <ForgotPasswordFlow
-          initialEmail={resetPrefill.email}
-          initialRole={resetPrefill.role}
-          onBackToLogin={() => setCurrentPage('login')}
+          initialEmail={resetEmail}
+          onBackToLogin={(email = '') => {
+            setResetEmail(email);
+            setCurrentPage('login');
+          }}
           onNavigateHome={() => setCurrentPage('landing')}
         />
       )}

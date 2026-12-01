@@ -79,19 +79,26 @@ export default function StudentDashboard({ user, onLogout }) {
   const [learningHistory, setLearningHistory] = useState([]);
   const [dictionaryEntries, setDictionaryEntries] = useState([]);
   const [connectedParents, setConnectedParents] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [selectedClassId, setSelectedClassId] = useState('');
+  const [classTab, setClassTab] = useState('stream');
+  const [classCode, setClassCode] = useState('');
+  const [isJoiningClass, setIsJoiningClass] = useState(false);
   const [apiError, setApiError] = useState('');
 
   useEffect(() => {
     let active = true;
     Promise.all([
+      apiRequest('/kelas'),
       apiRequest('/materi'),
       apiRequest('/kuis'),
       apiRequest('/riwayat-belajar'),
       apiRequest('/kamus'),
       apiRequest('/siswa/orang-tua'),
     ])
-      .then(([materiResponse, quizResponse, historyResponse, dictionaryResponse, parentResponse]) => {
+      .then(([classesResponse, materiResponse, quizResponse, historyResponse, dictionaryResponse, parentResponse]) => {
         if (!active) return;
+        setClasses(classesResponse.data || []);
         setMaterials((materiResponse.data || []).map(adaptMaterial));
         const history = (historyResponse.data || []).map(adaptLearningHistory);
         const latestScoreByQuiz = new Map();
@@ -163,18 +170,11 @@ export default function StudentDashboard({ user, onLogout }) {
         'Eksplorasi ribuan kosakata SIBI dan BISINDO dengan panduan visual...',
     },
     {
-      id: 'materi',
-      label: 'Materi',
-      icon: 'lucide:book-marked',
-      headerTitle: 'Materi Belajar',
-      subtitle: 'Eksplorasi modul pembelajaran bahasa isyarat BISINDO & struktur SPOK',
-    },
-    {
-      id: 'quiz',
-      label: 'Quiz',
-      icon: 'lucide:file-question',
-      headerTitle: 'Arena Quiz',
-      subtitle: 'Uji kemampuan bahasa isyarat & struktur SPOK dengan tantangan interaktif',
+      id: 'kelas',
+      label: 'Kelas',
+      icon: 'lucide:users-round',
+      headerTitle: 'Kelas Saya',
+      subtitle: 'Gabung ke kelas dengan kode dari guru.',
     },
     {
       id: 'riwayat',
@@ -205,26 +205,16 @@ export default function StudentDashboard({ user, onLogout }) {
       illustration: 'kamus',
     },
     {
-      id: 'materi',
-      badge: '12 Bab Terstruktur',
+      id: 'kelas',
+      badge: 'Belajar Terintegrasi',
       badgeIcon: 'lucide:layers',
       badgeColor: 'text-[#15803D]',
       cardBg: 'bg-gradient-to-br from-[#DCFCE7] via-[#E0F2FE] to-[#F0FDF4]',
-      title: 'Materi & Struktur SPOK',
+      title: 'Materi & Kuis dalam Kelas',
       description:
-        'Pelajari pola susunan kalimat bahasa Indonesia baku dari tingkat dasar hingga mahir dengan panduan visual ramah Tuli.',
+        'Buka kelas untuk mengakses materi belajar dan kuis yang dibagikan oleh gurumu.',
       illustration: 'materi',
     },
-    {
-    id: 'quiz', // sesuaikan dengan key menu tujuan di 2 objek atasnya (misal: id / menu / target)
-    badge: 'Evaluasi Interaktif',
-    badgeIcon: 'lucide:trophy',
-    title: 'Arena Quiz & Tantangan',
-    description: // gunakan 'desc' jika 2 objek di atasnya memakai 'desc'
-      'Uji pemahaman bahasa isyarat dan tata bahasa SPOK melalui kuis pilihan ganda serta susun kata interaktif.',
-    gradient: 'from-[#FEF9C3]/80 via-[#FEF3C7]/60 to-[#FFFBEB]', // sesuaikan dengan key warna di atasnya
-    illustration: 'quiz',
-  },
   ];
 
   const handleRefineSentence = async () => {
@@ -262,10 +252,48 @@ export default function StudentDashboard({ user, onLogout }) {
     ]);
   };
 
+  const handleJoinClass = async (event) => {
+    event.preventDefault();
+    if (!classCode.trim()) return;
+
+    setIsJoiningClass(true);
+    setApiError('');
+    try {
+      const response = await apiRequest('/kelas/join', {
+        method: 'POST',
+        body: { kode_gabung: classCode.trim().toUpperCase() },
+      });
+      setClasses((current) => [
+        ...current.filter((item) => item.id_kelas !== response.data.id_kelas),
+        response.data,
+      ]);
+      setSelectedClassId(String(response.data.id_kelas));
+      setClassTab('stream');
+      setActiveMenu('kelas');
+      const [materiResponse, quizResponse] = await Promise.all([
+        apiRequest('/materi'),
+        apiRequest('/kuis'),
+      ]);
+      setMaterials((materiResponse.data || []).map(adaptMaterial));
+      setQuizzes((quizResponse.data || []).map(adaptQuiz).filter((quiz) => quiz.questions.length > 0));
+      setClassCode('');
+    } catch (error) {
+      setApiError(`Gagal bergabung ke kelas: ${error.message}`);
+    } finally {
+      setIsJoiningClass(false);
+    }
+  };
+
   const selectedDictionaryEntry = dictionaryEntries.find(
     (entry) =>
       entry.karakter?.toUpperCase() === selectedChar?.toUpperCase() &&
       entry.jenis_bahasa === dictionaryType
+  );
+  const selectedClassMaterials = materials.filter(
+    (material) => String(material.id_kelas) === selectedClassId
+  );
+  const selectedClassQuizzes = quizzes.filter(
+    (quiz) => String(quiz.classId) === selectedClassId
   );
 
   return (
@@ -333,6 +361,10 @@ export default function StudentDashboard({ user, onLogout }) {
                   type="button"
                   onClick={() => {
                     setActiveMenu(item.id);
+                    if (item.id === 'kelas') {
+                      setSelectedClassId('');
+                      setClassTab('stream');
+                    }
                     setIsMobileMenuOpen(false);
                   }}
                   title={isSidebarCollapsed ? item.label : ''}
@@ -357,7 +389,7 @@ export default function StudentDashboard({ user, onLogout }) {
                   )}
                 </button>
               );
-            })}
+              })}
           </nav>
         </div>
 
@@ -426,7 +458,7 @@ export default function StudentDashboard({ user, onLogout }) {
             >
               <Icon icon="lucide:menu" className="w-5 h-5" />
             </button>
-            {activeMenu === 'quiz' && (
+            {activeMenu === 'kelas' && selectedClassId && (
               <span className="w-1 h-10 rounded-full bg-[#007EDA] shrink-0" />
             )}
 
@@ -435,26 +467,18 @@ export default function StudentDashboard({ user, onLogout }) {
                 <h1 className="text-base sm:text-lg md:text-xl font-extrabold text-[#102A43] leading-tight truncate">
                   {activeMenu === 'beranda' && 'Beranda'}
                   {activeMenu === 'kamus' && 'Kamus Isyarat'}
-                  {activeMenu === 'materi' && 'Materi Belajar'}
-                  {activeMenu === 'quiz' && 'Arena Quiz'}
+                  {activeMenu === 'kelas' && (classes.find((kelas) => String(kelas.id_kelas) === selectedClassId)?.nama || 'Kelas Saya')}
                   {activeMenu === 'riwayat' && 'Riwayat Belajar'}
                   {activeMenu === 'pengaturan' && 'Pengaturan & Profil'}
                 </h1>
-                {activeMenu === 'quiz' && (
-                  <span className="bg-[#FCD34D] text-[#102A43] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
-                    Murid
-                  </span>
-                )}
               </div>
               <p className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">
                 {activeMenu === 'beranda' &&
                   'Ringkasan aktivitas belajar dan akses cepat fitur utama'}
                 {activeMenu === 'kamus' &&
                   'Cari dan pelajari kosakata SIBI & BISINDO secara visual'}
-                {activeMenu === 'materi' &&
-                  'Eksplorasi modul pembelajaran bahasa isyarat BISINDO & struktur SPOK'}
-                {activeMenu === 'quiz' &&
-                  'Uji kemampuan bahasa isyarat & struktur SPOK dengan tantangan interaktif'}
+                {activeMenu === 'kelas' &&
+                  'Gabung ke kelas dengan kode yang diberikan oleh guru'}
                 {activeMenu === 'riwayat' &&
                   'Pantau progres materi dan hasil quiz yang telah dikerjakan'}
                 {activeMenu === 'pengaturan' &&
@@ -465,7 +489,7 @@ export default function StudentDashboard({ user, onLogout }) {
 
           {/* Kanan: Badge Role Murid & Profil Siswa */}
           <div className="flex items-center gap-2 sm:gap-3.5 shrink-0">
-            {activeMenu === 'quiz' ? (
+            {activeMenu === 'kelas' ? (
               <span className="inline-flex items-center gap-1.5 bg-[#FCD34D] text-[#102A43] text-[10px] sm:text-xs font-extrabold px-2 sm:px-3.5 py-1.5 rounded-full shadow-2xs">
                 <Icon icon="lucide:graduation-cap" className="w-3.5 h-3.5" />
                 <span>Murid</span>
@@ -489,7 +513,7 @@ export default function StudentDashboard({ user, onLogout }) {
               </span>
             </div>
 
-            {activeMenu === 'quiz' && (
+            {activeMenu === 'kelas' && classTab === 'quiz' && (
               <Icon
                 icon="solar:verified-check-bold"
                 className="w-4 h-4 text-[#F59E0B] hidden md:inline ml-1"
@@ -500,7 +524,7 @@ export default function StudentDashboard({ user, onLogout }) {
        {/* Isi Halaman Berdasarkan Menu Aktif */}
       <main
         className={`flex-1 overflow-y-auto ${
-          activeMenu === 'materi' ? 'bg-white' : 'bg-[#F3F7FC]'
+          activeMenu === 'kelas' && classTab === 'materi' ? 'bg-white' : 'bg-[#F3F7FC]'
         } p-4 sm:p-6 md:p-8`}
       >
         {apiError && (
@@ -730,7 +754,10 @@ export default function StudentDashboard({ user, onLogout }) {
                   </h3>
                   <button
                     type="button"
-                    onClick={() => setActiveMenu('materi')}
+                    onClick={() => {
+                      setSelectedClassId('');
+                      setActiveMenu('kelas');
+                    }}
                     className="text-xs font-bold text-[#007EDA] hover:underline inline-flex items-center gap-1 cursor-pointer"
                   >
                     <span>Lihat Semua Kurikulum</span>
@@ -815,23 +842,6 @@ export default function StudentDashboard({ user, onLogout }) {
                               </div>
                             )}
 
-                            {mod.illustration === 'quiz' && (
-                              <div className="bg-white/90 px-4 py-3 rounded-2xl shadow-xs border border-white flex items-center gap-3">
-                                <Icon
-                                  icon="noto:student-light-skin-tone"
-                                  className="w-12 h-12"
-                                />
-                                <div className="text-center">
-                                  <Icon
-                                    icon="noto:trophy"
-                                    className="w-8 h-8 mx-auto"
-                                  />
-                                  <span className="mt-1 inline-block bg-[#102A43] text-[#FCD34D] text-[10px] font-extrabold px-2.5 py-0.5 rounded-full">
-                                    Level 07 • 500 XP
-                                  </span>
-                                </div>
-                              </div>
-                            )}
                           </div>
                         </div>
 
@@ -845,7 +855,10 @@ export default function StudentDashboard({ user, onLogout }) {
 
                       <button
                         type="button"
-                        onClick={() => setActiveMenu(mod.id)}
+                        onClick={() => {
+                          setSelectedClassId('');
+                          setActiveMenu(mod.id === 'kamus' ? 'kamus' : 'kelas');
+                        }}
                         className="mt-5 w-full py-3 px-5 bg-[#007EDA] hover:bg-[#0066B2] text-white text-xs font-bold rounded-xl flex items-center justify-between transition cursor-pointer"
                       >
                         <span>Masuk Fitur</span>
@@ -977,20 +990,214 @@ export default function StudentDashboard({ user, onLogout }) {
           )}
 
           {/* ================================================================= */}
-          {/* MENU 3: MATERI BELAJAR (DINAMIS DARI UPLOAD GURU)                 */}
+          {/* KELAS YANG DIIKUTI DAN KODE GABUNG                               */}
           {/* ================================================================= */}
-          {activeMenu === 'materi' && (
-            <StudentMateriView materials={materials} liveData />
-          )}
+          {activeMenu === 'kelas' && (
+            <section className="space-y-5">
+              {!selectedClassId ? (
+                <>
+                  <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-5 md:p-7">
+                    <h2 className="text-lg font-extrabold text-[#102A43]">Gabung ke kelas</h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Minta kode kelas kepada guru untuk membuka materi dan kuis kelas.
+                    </p>
+                    <form onSubmit={handleJoinClass} className="mt-4 flex flex-col sm:flex-row gap-3">
+                      <input
+                        value={classCode}
+                        onChange={(event) => setClassCode(event.target.value.toUpperCase())}
+                        maxLength={12}
+                        required
+                        aria-label="Kode kelas"
+                        placeholder="Masukkan kode kelas"
+                        className="flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm uppercase tracking-widest focus:border-[#007EDA] focus:outline-none"
+                      />
+                      <button
+                        type="submit"
+                        disabled={isJoiningClass}
+                        className="rounded-xl bg-[#007EDA] px-5 py-3 text-sm font-bold text-white disabled:opacity-60"
+                      >
+                        {isJoiningClass ? 'Menggabungkan...' : 'Gabung Kelas'}
+                      </button>
+                    </form>
+                  </div>
+                  <div className="grid gap-4 md:grid-cols-2">
+                    {classes.map((kelas) => (
+                      <button
+                        type="button"
+                        key={kelas.id_kelas}
+                        onClick={() => {
+                          setSelectedClassId(String(kelas.id_kelas));
+                          setClassTab('stream');
+                        }}
+                        className="rounded-2xl border border-slate-200 bg-white p-5 text-left transition hover:border-[#007EDA] hover:shadow-md"
+                      >
+                        <h3 className="font-extrabold text-[#102A43]">{kelas.nama}</h3>
+                        <p className="mt-2 text-sm text-slate-500">
+                          Pengajar: {(kelas.guru || []).map((teacher) => teacher.nama).join(', ') || 'Belum ada'}
+                        </p>
+                        <p className="mt-1 text-xs text-slate-400">{kelas.siswa_count || 0} murid</p>
+                        <span className="mt-4 inline-block text-xs font-bold text-[#007EDA]">Buka kelas →</span>
+                      </button>
+                    ))}
+                    {classes.length === 0 && (
+                      <p className="text-sm text-slate-500 md:col-span-2">
+                        Kamu belum tergabung di kelas mana pun. Gabung dengan kode kelas untuk mulai melihat materi dan kuis.
+                      </p>
+                    )}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="rounded-2xl border border-slate-200 bg-white p-5 md:p-7">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedClassId('')}
+                      className="mb-4 text-xs font-bold text-[#007EDA] hover:underline"
+                    >
+                      ← Semua kelas
+                    </button>
+                    <h2 className="text-2xl font-extrabold text-[#102A43]">
+                      {classes.find((kelas) => String(kelas.id_kelas) === selectedClassId)?.nama}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-500">
+                      Pengajar: {(classes.find((kelas) => String(kelas.id_kelas) === selectedClassId)?.guru || [])
+                        .map((teacher) => teacher.nama).join(', ')}
+                    </p>
+                  </div>
+                  <nav
+                    aria-label="Konten kelas"
+                    className="flex flex-wrap gap-2 rounded-2xl border border-slate-200 bg-white p-2 shadow-xs"
+                  >
+                    {[
+                      ['stream', 'Stream', 'lucide:layout-list', null],
+                      ['materi', 'Materi', 'lucide:book-open', selectedClassMaterials.length],
+                      ['quiz', 'Kuis', 'lucide:clipboard-check', selectedClassQuizzes.length],
+                    ].map(([tab, label, icon, count]) => (
+                      <button
+                        type="button"
+                        key={tab}
+                        onClick={() => setClassTab(tab)}
+                        aria-current={classTab === tab ? 'page' : undefined}
+                        className={`inline-flex min-w-[112px] flex-1 items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-bold transition ${
+                          classTab === tab ? 'bg-[#007EDA] text-white shadow-sm' : 'text-slate-600 hover:bg-[#EEF4FF]'
+                        }`}
+                      >
+                        <Icon icon={icon} className="h-4 w-4" />
+                        {label}
+                        {count !== null && (
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] ${
+                            classTab === tab ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+                          }`}>
+                            {count}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </nav>
+                  {classTab === 'stream' && (
+                    <div className="grid items-start gap-5 lg:grid-cols-2">
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+                        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#007EDA]">
+                              <Icon icon="lucide:book-open" className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <h3 className="text-sm font-extrabold text-[#102A43]">Materi</h3>
+                              <p className="text-[11px] text-slate-500">Bahan belajar kelas</p>
+                            </div>
+                          </div>
+                          <span className="rounded-full bg-[#EEF4FF] px-2.5 py-1 text-[11px] font-bold text-[#007EDA]">
+                            {selectedClassMaterials.length}
+                          </span>
+                        </div>
+                        <div className="space-y-2 p-4">
+                          {selectedClassMaterials.slice(0, 3).map((material) => (
+                            <button
+                              type="button"
+                              key={material.id}
+                              onClick={() => setClassTab('materi')}
+                              className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left transition hover:border-[#BAE6FD] hover:bg-[#F8FBFF]"
+                            >
+                              <Icon icon="lucide:file-text" className="mt-0.5 h-4 w-4 shrink-0 text-[#007EDA]" />
+                              <span className="min-w-0">
+                                <strong className="block truncate text-xs text-[#102A43]">{material.title}</strong>
+                                <span className="mt-1 block text-[10px] text-slate-500">{material.publishedAt}</span>
+                              </span>
+                            </button>
+                          ))}
+                          {!selectedClassMaterials.length && (
+                            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Belum ada materi di kelas ini.</p>
+                          )}
+                          {selectedClassMaterials.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setClassTab('materi')}
+                              className="mt-1 w-full rounded-lg py-2 text-xs font-bold text-[#007EDA] hover:bg-[#EEF4FF]"
+                            >
+                              Lihat semua materi
+                            </button>
+                          )}
+                        </div>
+                      </section>
 
-          {/* ================================================================= */}
-          {/* MENU 4: ARENA QUIZ                                                */}
-          {/* ================================================================= */}
-          {activeMenu === 'quiz' && (
-            <StudentQuizView
-              initialQuizzes={quizzes}
-              onComplete={handleCompleteQuiz}
-            />
+                      <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+                        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+                          <div className="flex items-center gap-3">
+                            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-50 text-amber-600">
+                              <Icon icon="lucide:clipboard-check" className="h-4 w-4" />
+                            </span>
+                            <div>
+                              <h3 className="text-sm font-extrabold text-[#102A43]">Kuis</h3>
+                              <p className="text-[11px] text-slate-500">Evaluasi pemahaman</p>
+                            </div>
+                          </div>
+                          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-[11px] font-bold text-amber-700">
+                            {selectedClassQuizzes.length}
+                          </span>
+                        </div>
+                        <div className="space-y-2 p-4">
+                          {selectedClassQuizzes.slice(0, 3).map((quiz) => (
+                            <button
+                              type="button"
+                              key={quiz.id}
+                              onClick={() => setClassTab('quiz')}
+                              className="flex w-full items-start gap-3 rounded-xl border border-slate-100 p-3 text-left transition hover:border-amber-200 hover:bg-amber-50/40"
+                            >
+                              <Icon icon="lucide:circle-help" className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                              <span className="min-w-0">
+                                <strong className="block truncate text-xs text-[#102A43]">{quiz.title}</strong>
+                                <span className="mt-1 block text-[10px] text-slate-500">{quiz.questions.length} soal</span>
+                              </span>
+                            </button>
+                          ))}
+                          {!selectedClassQuizzes.length && (
+                            <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">Belum ada kuis di kelas ini.</p>
+                          )}
+                          {selectedClassQuizzes.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setClassTab('quiz')}
+                              className="mt-1 w-full rounded-lg py-2 text-xs font-bold text-amber-700 hover:bg-amber-50"
+                            >
+                              Lihat semua kuis
+                            </button>
+                          )}
+                        </div>
+                      </section>
+                    </div>
+                  )}
+                  {classTab === 'materi' && (
+                    <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs md:p-8">
+                      <StudentMateriView materials={selectedClassMaterials} liveData />
+                    </div>
+                  )}
+                  {classTab === 'quiz' && (
+                    <StudentQuizView initialQuizzes={selectedClassQuizzes} onComplete={handleCompleteQuiz} />
+                  )}
+                </>
+              )}
+            </section>
           )}
 
           {/* ================================================================= */}
@@ -1007,6 +1214,7 @@ export default function StudentDashboard({ user, onLogout }) {
             <StudentProfilView
               user={{ ...user, name: studentName }}
               connectedParents={connectedParents}
+              enrolledClasses={classes}
               onUpdateProfile={(updated) => setStudentName(updated.fullName)}
             />
           )}

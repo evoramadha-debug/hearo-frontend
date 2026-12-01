@@ -123,7 +123,9 @@ export default function Register({
         no_telepon: whatsapp.trim(),
         password,
         password_confirmation: confirmPassword,
-        ...(role === 'siswa' && { nisn: nisn.trim() }),
+        ...(role === 'siswa' && {
+          nisn: nisn.trim(),
+        }),
         ...(role === 'guru' && { nip: nip.trim() }),
         ...(role === 'orang_tua' && {
           nisn_anak: childNisn.trim(),
@@ -257,35 +259,37 @@ export default function Register({
 
               {/* 2. Field Identitas Khusus Per Role */}
               {role === 'siswa' && (
-                <div className="space-y-1">
-                  <label
-                    htmlFor="reg-nisn"
-                    className="block text-[11px] sm:text-xs font-bold text-[#102A43]"
-                  >
-                    NISN
-                  </label>
-                  <div className="relative">
-                    <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                      <Icon
-                        icon="lucide:id-card"
-                        className="w-4 h-4 text-slate-400"
+                <>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="reg-nisn"
+                      className="block text-[11px] sm:text-xs font-bold text-[#102A43]"
+                    >
+                      NISN
+                    </label>
+                    <div className="relative">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+                        <Icon
+                          icon="lucide:id-card"
+                          className="w-4 h-4 text-slate-400"
+                        />
+                      </div>
+                      <input
+                        id="reg-nisn"
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={10}
+                        required
+                        value={nisn}
+                        onChange={(e) =>
+                          setNisn(e.target.value.replace(/\D/g, ''))
+                        }
+                        placeholder="10 digit NISN"
+                        className={inputBaseClass}
                       />
                     </div>
-                    <input
-                      id="reg-nisn"
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={10}
-                      required
-                      value={nisn}
-                      onChange={(e) =>
-                        setNisn(e.target.value.replace(/\D/g, ''))
-                      }
-                      placeholder="10 digit NISN"
-                      className={inputBaseClass}
-                    />
                   </div>
-                </div>
+                </>
               )}
 
               {role === 'guru' && (

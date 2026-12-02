@@ -128,8 +128,8 @@ export default function Register({
         }),
         ...(role === 'guru' && { nip: nip.trim() }),
         ...(role === 'orang_tua' && {
-          nisn_anak: childNisn.trim(),
-          nama_anak: childName.trim(),
+          nisn_siswa: childNisn.trim(),
+          nama_siswa: childName.trim(),
         }),
       };
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '@iconify/react';
 import HearoLogo from '../components/HearoLogo';
+import SibiDictionaryView from '../components/SibiDictionaryView';
 import { apiRequest } from '../services/api';
 import { adaptLearningHistory } from '../services/adapters';
 
@@ -102,7 +103,7 @@ export default function ParentDashboard({ user, onLogout }) {
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const isSidebarExpanded = sidebarExpanded || isMobileMenuOpen;
-  const [activeNav, setActiveNav] = useState('riwayat'); // 'riwayat' | 'profil'
+  const [activeNav, setActiveNav] = useState('beranda');
 
   // State Filter Riwayat Nilai Kuis
   const [levelFilter, setLevelFilter] = useState('Semua Level');
@@ -134,6 +135,8 @@ export default function ParentDashboard({ user, onLogout }) {
   };
 
   const navItems = [
+    { id: 'beranda', label: 'Beranda', icon: 'lucide:home' },
+    { id: 'kamus-sibi', label: 'Kamus SIBI', icon: 'lucide:book-open' },
     { id: 'riwayat', label: 'Riwayat Belajar', icon: 'lucide:file-edit' },
     { id: 'profil', label: 'Pengaturan & Profil', icon: 'lucide:settings' },
   ];
@@ -266,8 +269,36 @@ export default function ParentDashboard({ user, onLogout }) {
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Bagian Atas: Logo & 2 Menu Utama */}
+        {/* Bagian Atas: Kontrol Sidebar, Logo & Navigasi */}
         <div className="space-y-6 w-full">
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobileMenuOpen) {
+                setIsMobileMenuOpen(false);
+              } else {
+                setSidebarExpanded(!sidebarExpanded);
+              }
+            }}
+            title={isSidebarExpanded ? 'Tutup Menu' : 'Perluas Menu'}
+            aria-label={isSidebarExpanded ? 'Tutup menu' : 'Perluas menu'}
+            className={`flex h-10 items-center rounded-xl text-white transition hover:bg-white/20 ${
+              isSidebarExpanded ? 'w-full justify-between px-3 bg-white/10' : 'w-11 mx-auto justify-center bg-white/10'
+            }`}
+          >
+            {isSidebarExpanded ? (
+              <>
+                <span className="inline-flex items-center gap-2 text-xs font-bold">
+                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
+                  <span>Tutup Menu</span>
+                </span>
+                <Icon icon="lucide:chevrons-left" className="w-4 h-4 opacity-75" />
+              </>
+            ) : (
+              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
+            )}
+          </button>
+
           <div
             className={`flex items-center ${
               isSidebarExpanded ? 'px-2 justify-start' : 'justify-center'
@@ -277,7 +308,7 @@ export default function ParentDashboard({ user, onLogout }) {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveNav('riwayat');
+                  setActiveNav('beranda');
                   setIsMobileMenuOpen(false);
                 }}
                 aria-label="Kembali ke Beranda"
@@ -290,7 +321,7 @@ export default function ParentDashboard({ user, onLogout }) {
               <button
                 type="button"
                 onClick={() => {
-                  setActiveNav('riwayat');
+                  setActiveNav('beranda');
                   setIsMobileMenuOpen(false);
                 }}
                 aria-label="Kembali ke Beranda"
@@ -334,8 +365,8 @@ export default function ParentDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar & Tutup/Perluas Menu */}
-        <div className="space-y-3 w-full pt-4 border-t border-white/15">
+        {/* Bagian Bawah: Keluar */}
+        <div className="w-full pt-4 border-t border-white/15">
           <button
             type="button"
             onClick={() => onLogout?.()}
@@ -352,37 +383,6 @@ export default function ParentDashboard({ user, onLogout }) {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (isMobileMenuOpen) {
-                setIsMobileMenuOpen(false);
-              } else {
-                setSidebarExpanded(!sidebarExpanded);
-              }
-            }}
-            title={isSidebarExpanded ? 'Tutup Menu' : 'Perluas Menu'}
-            className={`w-full flex items-center ${
-              isSidebarExpanded
-                ? 'px-4 py-2.5 justify-between bg-white/15 hover:bg-white/20'
-                : 'w-11 h-10 mx-auto justify-center bg-white/10 hover:bg-white/20'
-            } rounded-xl text-white transition cursor-pointer`}
-          >
-            {isSidebarExpanded ? (
-              <>
-                <span className="inline-flex items-center gap-2 text-xs font-bold">
-                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
-                  <span>Tutup Menu</span>
-                </span>
-                <Icon
-                  icon="lucide:chevrons-left"
-                  className="w-4 h-4 opacity-75"
-                />
-              </>
-            ) : (
-              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
-            )}
-          </button>
         </div>
       </aside>
 
@@ -432,6 +432,145 @@ export default function ParentDashboard({ user, onLogout }) {
               </button>
             </div>
           )}
+
+          {activeNav === 'beranda' && (
+            <div className="space-y-6">
+              <section className="relative flex flex-col gap-5 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs md:flex-row md:items-center md:justify-between md:p-8">
+                <div className="absolute bottom-0 left-0 top-0 w-1.5 bg-[#007EDA]" />
+                <div className="space-y-3 pl-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#FEF9C3] px-3 py-1 text-[11px] font-extrabold text-[#102A43]">
+                    <Icon icon="lucide:users" className="h-3.5 w-3.5" />
+                    Dashboard Orang Tua
+                  </span>
+                  <h1 className="text-2xl font-extrabold leading-tight text-[#102A43] md:text-[28px]">
+                    Halo, {parentProfile.fullName.trim().split(/\s+/)[0] || 'Orang Tua'}!
+                  </h1>
+                  <p className="max-w-xl text-xs leading-relaxed text-slate-600 md:text-sm">
+                    Pantau perkembangan belajar anak, nilai kuis, dan kelas yang diikutinya.
+                  </p>
+                </div>
+                {linkedStudent.isConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveNav('riwayat')}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#007EDA] px-4 py-3 text-xs font-bold text-white transition hover:bg-[#0068B8]"
+                  >
+                    <Icon icon="lucide:trending-up" className="h-4 w-4" />
+                    Lihat Riwayat Belajar
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowLinkChildModal(true)}
+                    disabled={linkedStudent.status === 'pending'}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-[#007EDA] px-4 py-3 text-xs font-bold text-white transition hover:bg-[#0068B8] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    <Icon icon="lucide:user-plus" className="h-4 w-4" />
+                    {linkedStudent.status === 'pending' ? 'Menunggu Persetujuan' : 'Hubungkan Anak'}
+                  </button>
+                )}
+              </section>
+
+              <section className="grid grid-cols-1 gap-5 md:grid-cols-3">
+                <div className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-500">Rata-rata Nilai</span>
+                    <Icon icon="lucide:bar-chart-2" className="h-4 w-4 text-[#007EDA]" />
+                  </div>
+                  <p className="text-3xl font-extrabold text-[#102A43]">
+                    {averageScore}<span className="ml-1 text-sm font-semibold text-slate-400">/100</span>
+                  </p>
+                  <p className="text-[11px] text-slate-400">{quizHistory.length} pengerjaan kuis tercatat</p>
+                </div>
+
+                <div className="flex items-center gap-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+                  <div
+                    role="img"
+                    aria-label={`Persentase kelulusan kuis ${masteryPercent}%`}
+                    className="grid h-16 w-16 shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: `conic-gradient(#007EDA ${masteryPercent}%, #E2E8F0 ${masteryPercent}% 100%)`,
+                    }}
+                  >
+                    <div className="grid h-12 w-12 place-items-center rounded-full bg-white text-xs font-extrabold text-[#102A43]">
+                      {masteryPercent}%
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-[#102A43]">Kuis Lulus</p>
+                    <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                      {passedQuizCount} dari {quizHistory.length} kuis telah lulus.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-col justify-between gap-5 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-slate-500">Anak Terpantau</span>
+                    <Icon icon="lucide:user-round-check" className="h-4 w-4 text-[#007EDA]" />
+                  </div>
+                  <p className="truncate text-lg font-extrabold text-[#102A43]">
+                    {linkedStudent.isConnected ? linkedStudent.name : linkedStudent.name || 'Belum terhubung'}
+                  </p>
+                  <p className="text-[11px] text-slate-400">
+                    {linkedStudent.isConnected
+                      ? `${linkedStudent.kelas || 'Kelas belum tersedia'} • Terhubung`
+                      : linkedStudent.status === 'pending'
+                        ? 'Permintaan menunggu persetujuan guru'
+                        : 'Hubungkan akun anak untuk melihat progres'}
+                  </p>
+                </div>
+              </section>
+
+              <section className="space-y-4 rounded-2xl border border-slate-200/80 bg-white p-6 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-sm font-extrabold text-[#102A43]">Aktivitas Kuis Terbaru</h2>
+                    <p className="mt-1 text-[11px] text-slate-400">
+                      Hasil terbaru dari siswa yang terhubung.
+                    </p>
+                  </div>
+                  {quizHistory.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('riwayat')}
+                      className="text-xs font-bold text-[#007EDA] hover:underline"
+                    >
+                      Semua riwayat
+                    </button>
+                  )}
+                </div>
+                {quizHistory.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-4 py-8 text-center text-xs text-slate-500">
+                    {linkedStudent.isConnected
+                      ? 'Belum ada pengerjaan kuis dari anak.'
+                      : 'Hubungkan akun anak untuk melihat aktivitas belajarnya.'}
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-100">
+                    {quizHistory.slice(0, 4).map((attempt) => (
+                      <div key={attempt.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                        <div>
+                          <p className="text-xs font-bold text-[#102A43]">{attempt.quizTitle}</p>
+                          <p className="mt-1 text-[11px] text-slate-400">{attempt.date}</p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <span className="text-xs font-extrabold text-[#007EDA]">{attempt.score}/100</span>
+                          <span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                            attempt.passed ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-600'
+                          }`}>
+                            {attempt.passed ? 'Lulus' : 'Belum Lulus'}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+
+          {activeNav === 'kamus-sibi' && <SibiDictionaryView />}
 
           {/* ================================================================
               TAB 1: RIWAYAT BELAJAR ANAK

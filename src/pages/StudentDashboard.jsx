@@ -5,6 +5,7 @@ import StudentMateriView from '../components/StudentMateriView';
 import StudentQuizView from '../components/StudentQuizView';
 import StudentRiwayatView from '../components/StudentRiwayatView';
 import StudentProfilView from '../components/StudentProfilView';
+import SibiDictionaryView from '../components/SibiDictionaryView';
 import { apiRequest } from '../services/api';
 import {
   adaptLearningHistory,
@@ -12,18 +13,6 @@ import {
   adaptQuiz,
 } from '../services/adapters';
 
-const sibiAssets = import.meta.glob('../assets/sibi/*.png', {
-  eager: true,
-  import: 'default',
-});
-
-const getSibiImageSrc = (char) => {
-  const lower = String(char).toLowerCase();
-  return sibiAssets[`../assets/sibi/${lower}.png`] || `/sibi/${lower}.png`;
-};
-
-const SIBI_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-const SIBI_NUMBERS = '0123456789'.split('');
 const SPOK_TAG_COLORS = {
   S: 'bg-[#007EDA]',
   P: 'bg-[#16A34A]',
@@ -31,53 +20,14 @@ const SPOK_TAG_COLORS = {
   K: 'bg-[#9333EA]',
 };
 
-const SIBI_DESCRIPTIONS = {
-  A: 'Kepalkan tangan dengan ibu jari menempel tegak di sisi samping jari telunjuk.',
-  B: 'Rapatkan keempat jari lurus ke atas dan lipat ibu jari melintang di depan telapak tangan.',
-  C: 'Lengkungkan seluruh jari dan ibu jari membentuk huruf C menghadap ke samping.',
-  D: 'Acungkan jari telunjuk lurus ke atas, sementara ujung jari lainnya menyentuh ibu jari membentuk lingkaran.',
-  E: 'Tekuk semua ujung jari ke arah telapak tangan dengan ibu jari terlipat di bawah jari-jari.',
-  F: 'Temukan ujung jari telunjuk dan ibu jari membentuk lingkaran, sementara tiga jari lainnya lurus ke atas.',
-  G: 'Arahkan jari telunjuk dan ibu jari sejajar mendatar ke samping dengan jari lainnya mengepal.',
-  H: 'Arahkan jari telunjuk dan jari tengah sejajar mendatar ke samping, jari lainnya mengepal.',
-  I: 'Acungkan jari kelingking lurus ke atas, sementara jari lainnya mengepal rapat.',
-  J: 'Acungkan jari kelingking seperti huruf I lalu gerakkan melengkung membentuk huruf J di udara.',
-  K: 'Acungkan jari telunjuk dan jari tengah membentuk huruf V dengan ibu jari berada di pangkal keduanya.',
-  L: 'Acungkan jari telunjuk ke atas dan ibu jari ke samping membentuk sudut siku-siku (huruf L).',
-  M: 'Selipkan ibu jari di bawah tiga jari (telunjuk, tengah, manis) yang terlipat ke depan.',
-  N: 'Selipkan ibu jari di bawah dua jari (telunjuk dan tengah) yang terlipat ke depan.',
-  O: 'Temukan semua ujung jari dengan ujung ibu jari membentuk lingkaran penuh seperti huruf O.',
-  P: 'Bentuk posisi seperti huruf K namun arahkan jari telunjuk dan jari tengah menunjuk ke bawah.',
-  Q: 'Bentuk posisi seperti huruf G namun arahkan jari telunjuk dan ibu jari menunjuk ke bawah.',
-  R: 'Silangkan jari tengah di belakang jari telunjuk dengan kedua jari mengarah lurus ke atas.',
-  S: 'Kepalkan tangan erat dengan ibu jari melintang di bagian depan jari-jari yang mengepal.',
-  T: 'Selipkan ibu jari di antara jari telunjuk dan jari tengah pada tangan yang mengepal.',
-  U: 'Acungkan jari telunjuk dan jari tengah rapat lurus ke atas, sementara jari lainnya mengepal.',
-  V: 'Acungkan jari telunjuk dan jari tengah lurus ke atas membentuk huruf V.',
-  W: 'Acungkan jari telunjuk, tengah, dan manis lurus ke atas membentuk tiga cabang huruf W.',
-  X: 'Acungkan jari telunjuk lalu tekuk ruas tengahnya menyerupai kait.',
-  Y: 'Rentangkan ibu jari dan jari kelingking ke luar, sementara tiga jari tengah terlipat ke telapak.',
-  Z: 'Acungkan jari telunjuk lalu gerakkan membentuk pola garis zig-zag huruf Z di udara.',
-  0: 'Temukan ujung seluruh jari dengan ibu jari membentuk bulatan angka nol.',
-  1: 'Acungkan jari telunjuk lurus ke atas dengan telapak menghadap ke depan.',
-  2: 'Acungkan jari telunjuk dan jari tengah membentuk huruf V menghadap ke depan.',
-  3: 'Acungkan ibu jari, jari telunjuk, dan jari tengah secara bersamaan.',
-  4: 'Acungkan keempat jari lurus ke atas dengan ibu jari terlipat ke telapak tangan.',
-  5: 'Rentangkan kelima jari terbuka menghadap ke depan.',
-  6: 'Temukan ujung jari kelingking dengan ibu jari, sementara tiga jari lainnya lurus ke atas.',
-  7: 'Temukan ujung jari manis dengan ibu jari, sementara tiga jari lainnya lurus ke atas.',
-  8: 'Temukan ujung jari tengah dengan ibu jari, sementara tiga jari lainnya lurus ke atas.',
-  9: 'Temukan ujung jari telunjuk dengan ibu jari, sementara tiga jari lainnya lurus ke atas.',
-};
-
 export default function StudentDashboard({ user, onLogout }) {
   const [activeMenu, setActiveMenu] = useState('beranda');
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const isSidebarExpanded = !isSidebarCollapsed || isMobileMenuOpen;
   const [materials, setMaterials] = useState([]);
   const [quizzes, setQuizzes] = useState([]);
   const [learningHistory, setLearningHistory] = useState([]);
-  const [dictionaryEntries, setDictionaryEntries] = useState([]);
   const [connectedParents, setConnectedParents] = useState([]);
   const [classes, setClasses] = useState([]);
   const [selectedClassId, setSelectedClassId] = useState('');
@@ -93,10 +43,9 @@ export default function StudentDashboard({ user, onLogout }) {
       apiRequest('/materi'),
       apiRequest('/kuis'),
       apiRequest('/riwayat-belajar'),
-      apiRequest('/kamus'),
       apiRequest('/siswa/orang-tua'),
     ])
-      .then(([classesResponse, materiResponse, quizResponse, historyResponse, dictionaryResponse, parentResponse]) => {
+      .then(([classesResponse, materiResponse, quizResponse, historyResponse, parentResponse]) => {
         if (!active) return;
         setClasses(classesResponse.data || []);
         setMaterials((materiResponse.data || []).map(adaptMaterial));
@@ -123,7 +72,6 @@ export default function StudentDashboard({ user, onLogout }) {
             })
         );
         setLearningHistory(history);
-        setDictionaryEntries(dictionaryResponse.data || []);
         setConnectedParents((parentResponse.data || []).map((parent) => ({
           id: parent.id_orang_tua,
           name: parent.nama,
@@ -145,13 +93,17 @@ export default function StudentDashboard({ user, onLogout }) {
   const [refinedResult, setRefinedResult] = useState(null);
   const [isRefining, setIsRefining] = useState(false);
 
-  // State interaktif untuk Kamus Bahasa Isyarat
-  const [dictionaryType, setDictionaryType] = useState('SIBI'); // 'SIBI' | 'BISINDO'
-  const [selectedChar, setSelectedChar] = useState(null);
   const [studentName, setStudentName] = useState(user?.name || user?.fullName || '');
 
   const fullName = studentName.trim();
   const firstName = fullName ? fullName.split(/\s+/)[0] : 'Siswa';
+  const passedQuizCount = learningHistory.filter((attempt) => attempt.passed).length;
+  const masteryPercent = learningHistory.length
+    ? Math.round((passedQuizCount / learningHistory.length) * 100)
+    : 0;
+  const averageQuizScore = learningHistory.length
+    ? Math.round(learningHistory.reduce((total, attempt) => total + attempt.score, 0) / learningHistory.length)
+    : 0;
 
   const menuItems = [
     {
@@ -160,6 +112,13 @@ export default function StudentDashboard({ user, onLogout }) {
       icon: 'lucide:home',
       headerTitle: 'Beranda',
       subtitle: 'Selamat datang di ruang belajar interaktifmu',
+    },
+    {
+      id: 'refine',
+      label: 'Hearo Refine',
+      icon: 'lucide:sparkles',
+      headerTitle: 'Hearo Refine',
+      subtitle: 'Rapikan susunan kalimat isyarat dengan analisis SPOK.',
     },
     {
       id: 'kamus',
@@ -284,11 +243,6 @@ export default function StudentDashboard({ user, onLogout }) {
     }
   };
 
-  const selectedDictionaryEntry = dictionaryEntries.find(
-    (entry) =>
-      entry.karakter?.toUpperCase() === selectedChar?.toUpperCase() &&
-      entry.jenis_bahasa === dictionaryType
-  );
   const selectedClassMaterials = materials.filter(
     (material) => String(material.id_kelas) === selectedClassId
   );
@@ -309,7 +263,7 @@ export default function StudentDashboard({ user, onLogout }) {
       )}
       <aside
         className={`${
-          isSidebarCollapsed ? 'w-20' : 'w-64'
+          isSidebarExpanded ? 'w-64' : 'w-20'
         } fixed md:sticky top-0 left-0 h-screen z-40 bg-[#007EDA] text-white flex flex-col justify-between transition-all duration-300 shrink-0 shadow-lg ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
@@ -318,10 +272,23 @@ export default function StudentDashboard({ user, onLogout }) {
           {/* Logo Area */}
           <div
             className={`flex items-center ${
-              isSidebarCollapsed ? 'justify-center py-2' : 'px-2 py-2'
+              isSidebarExpanded ? 'px-2 py-2' : 'justify-center py-2'
             } mb-6`}
           >
-            {isSidebarCollapsed ? (
+            {isSidebarExpanded ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveMenu('beranda');
+                  setIsMobileMenuOpen(false);
+                }}
+                aria-label="Kembali ke Beranda"
+                title="Kembali ke Beranda"
+                className="cursor-pointer bg-transparent border-0 p-0"
+              >
+                <HearoLogo variant="transparent" className="h-9" />
+              </button>
+            ) : (
               <button
                 type="button"
                 onClick={() => {
@@ -335,21 +302,39 @@ export default function StudentDashboard({ user, onLogout }) {
               >
                 <Icon icon="lucide:ear" className="w-6 h-6 text-[#FCD34D]" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveMenu('beranda');
-                  setIsMobileMenuOpen(false);
-                }}
-                aria-label="Kembali ke Beranda"
-                title="Kembali ke Beranda"
-                className="cursor-pointer bg-transparent border-0 p-0"
-              >
-                <HearoLogo variant="transparent" className="h-9" />
-              </button>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (isMobileMenuOpen) {
+                setIsMobileMenuOpen(false);
+              } else {
+                setIsSidebarCollapsed(!isSidebarCollapsed);
+              }
+            }}
+            title={isSidebarExpanded ? 'Tutup Menu' : 'Buka Menu'}
+            aria-label={isSidebarExpanded ? 'Tutup menu' : 'Buka menu'}
+            aria-expanded={isSidebarExpanded}
+            className={`w-full flex items-center ${
+              isSidebarExpanded
+                ? 'justify-between px-4 py-2.5'
+                : 'w-11 h-10 mx-auto justify-center'
+            } rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition cursor-pointer`}
+          >
+            {isSidebarExpanded ? (
+              <>
+                <span className="flex items-center gap-2">
+                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
+                  <span>Tutup Menu</span>
+                </span>
+                <Icon icon="lucide:chevrons-left" className="w-4 h-4 opacity-70" />
+              </>
+            ) : (
+              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
+            )}
+          </button>
 
           {/* 6 Menu Navigasi */}
           <nav className="space-y-2">
@@ -369,7 +354,7 @@ export default function StudentDashboard({ user, onLogout }) {
                   }}
                   title={isSidebarCollapsed ? item.label : ''}
                   className={`w-full flex items-center ${
-                    isSidebarCollapsed
+                    !isSidebarExpanded
                       ? 'justify-center px-0 py-3'
                       : 'gap-3.5 px-4 py-3'
                   } rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer ${
@@ -384,7 +369,7 @@ export default function StudentDashboard({ user, onLogout }) {
                       isActive ? 'text-[#102A43]' : 'text-white'
                     }`}
                   />
-                  {!isSidebarCollapsed && (
+                  {isSidebarExpanded && (
                     <span className="truncate">{item.label}</span>
                   )}
                 </button>
@@ -393,52 +378,20 @@ export default function StudentDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar & Tutup/Buka Menu */}
-        <div className="p-4 space-y-2 border-t border-white/15">
+        {/* Bagian Bawah: Keluar */}
+        <div className="p-4 border-t border-white/15">
           <button
             type="button"
             onClick={onLogout}
             title="Keluar"
             className={`w-full flex items-center ${
-              isSidebarCollapsed
+              !isSidebarExpanded
                 ? 'justify-center px-0 py-2.5'
                 : 'gap-3.5 px-4 py-2.5'
             } rounded-xl text-xs font-semibold text-white/90 hover:bg-white/15 hover:text-white transition cursor-pointer`}
           >
             <Icon icon="lucide:log-out" className="w-5 h-5 shrink-0" />
-            {!isSidebarCollapsed && <span>Keluar</span>}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (window.innerWidth < 768) {
-                setIsMobileMenuOpen(false);
-              } else {
-                setIsSidebarCollapsed(!isSidebarCollapsed);
-              }
-            }}
-            title={isSidebarCollapsed ? 'Buka Menu' : 'Tutup Menu'}
-            className={`w-full flex items-center ${
-              isSidebarCollapsed
-                ? 'justify-center px-0 py-2.5'
-                : 'justify-between px-4 py-2.5'
-            } rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-white transition cursor-pointer`}
-          >
-            {isSidebarCollapsed ? (
-              <Icon icon="lucide:chevrons-right" className="w-4 h-4" />
-            ) : (
-              <>
-                <span className="flex items-center gap-2">
-                  <Icon icon="lucide:chevrons-left" className="w-4 h-4" />
-                  <span>Tutup Menu</span>
-                </span>
-                <Icon
-                  icon="lucide:chevrons-left"
-                  className="w-3.5 h-3.5 opacity-70"
-                />
-              </>
-            )}
+            {isSidebarExpanded && <span>Keluar</span>}
           </button>
         </div>
       </aside>
@@ -466,6 +419,7 @@ export default function StudentDashboard({ user, onLogout }) {
               <div className="flex items-center gap-2.5">
                 <h1 className="text-base sm:text-lg md:text-xl font-extrabold text-[#102A43] leading-tight truncate">
                   {activeMenu === 'beranda' && 'Beranda'}
+                  {activeMenu === 'refine' && 'Hearo Refine'}
                   {activeMenu === 'kamus' && 'Kamus Isyarat'}
                   {activeMenu === 'kelas' && (classes.find((kelas) => String(kelas.id_kelas) === selectedClassId)?.nama || 'Kelas Saya')}
                   {activeMenu === 'riwayat' && 'Riwayat Belajar'}
@@ -475,6 +429,8 @@ export default function StudentDashboard({ user, onLogout }) {
               <p className="hidden sm:block text-xs text-slate-500 mt-0.5 truncate">
                 {activeMenu === 'beranda' &&
                   'Ringkasan aktivitas belajar dan akses cepat fitur utama'}
+                {activeMenu === 'refine' &&
+                  'Susun kata sesuai pola SPOK tanpa mengubah kata yang dimasukkan'}
                 {activeMenu === 'kamus' &&
                   'Cari dan pelajari kosakata SIBI & BISINDO secara visual'}
                 {activeMenu === 'kelas' &&
@@ -532,8 +488,10 @@ export default function StudentDashboard({ user, onLogout }) {
             {apiError}
           </p>
         )}
-        {activeMenu === 'beranda' && (
+        {(activeMenu === 'beranda' || activeMenu === 'refine') && (
           <>
+            {activeMenu === 'beranda' && (
+              <>
            {/* -------- SECTION A: BANNER SAPAAN & CAPAIAN MINGGUAN -------- */}
               <section className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-8 relative overflow-hidden flex flex-col md:flex-row md:items-center md:justify-between gap-6">
                 <div className="absolute left-0 top-0 bottom-0 w-1.5 bg-[#007EDA]"></div>
@@ -548,55 +506,47 @@ export default function StudentDashboard({ user, onLogout }) {
                   <div>
                     <span className="inline-flex items-center gap-1.5 bg-[#FCD34D] text-[#102A43] text-xs font-extrabold px-3 py-1 rounded-full">
                       <Icon icon="lucide:award" className="w-3.5 h-3.5" />
-                      <span>Dasar</span>
+                      <span>Siswa Hearo</span>
                     </span>
                   </div>
 
                   <p className="text-xs md:text-sm text-slate-600 max-w-md leading-relaxed">
-                    Lanjutkan latihan pembentukan kalimat SPOK dan kuasai 5
-                    isyarat baru minggu ini.
+                    Buka kelas untuk melanjutkan materi dan kuis yang dibagikan oleh gurumu.
                   </p>
                 </div>
 
-                {/* Sisi Kanan: Kartu Capaian Belajar Mingguan */}
-                <div className="bg-[#F8FAFC] border border-slate-200/90 rounded-2xl p-5 w-full md:w-[355px] lg:w-[380px] shrink-0 space-y-3.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#102A43]">
-                      Capaian Belajar Mingguan
-                    </span>
-                    <span className="text-sm font-extrabold text-[#007EDA]">
-                      45%
-                    </span>
+                <div className="flex w-full shrink-0 items-center gap-4 rounded-2xl border border-slate-200/90 bg-[#F8FAFC] p-5 md:w-[355px] lg:w-[380px]">
+                  <div
+                    role="img"
+                    aria-label={`Persentase kelulusan kuis ${masteryPercent}%`}
+                    className="grid h-20 w-20 shrink-0 place-items-center rounded-full"
+                    style={{
+                      background: `conic-gradient(#007EDA ${masteryPercent}%, #E2E8F0 ${masteryPercent}% 100%)`,
+                    }}
+                  >
+                    <div className="grid h-16 w-16 place-items-center rounded-full bg-white text-sm font-extrabold text-[#102A43]">
+                      {masteryPercent}%
+                    </div>
                   </div>
-
-                  <div className="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#007EDA] via-[#38BDF8] to-[#FCD34D]"
-                      style={{ width: '45%' }}
-                    ></div>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="inline-flex items-center gap-1.5 text-[11px] text-slate-500 font-medium whitespace-nowrap">
-                      <Icon
-                        icon="lucide:check-circle-2"
-                        className="w-3.5 h-3.5 text-[#007EDA] shrink-0"
-                      />
-                      <span>9 dari 20 materi selesai</span>
-                    </span>
-
-                    <span className="inline-flex items-center gap-1 bg-[#FEF9C3] border border-[#FDE047] text-[#102A43] text-[11px] font-extrabold px-2.5 py-1 rounded-full whitespace-nowrap shrink-0">
-                      <Icon
-                        icon="lucide:zap"
-                        className="w-3 h-3 text-amber-500 fill-amber-500 shrink-0"
-                      />
-                      <span>4 Hari Berturut-turut</span>
-                    </span>
+                  <div className="min-w-0 space-y-1">
+                    <p className="text-xs font-bold text-[#102A43]">Capaian Kuis</p>
+                    <p className="text-[11px] text-slate-500">
+                      {passedQuizCount} dari {learningHistory.length} kuis lulus
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Rata-rata nilai {averageQuizScore}/100
+                    </p>
+                    <p className="text-[11px] text-slate-500">
+                      Bergabung di {classes.length} kelas
+                    </p>
                   </div>
                 </div>
               </section>
+              </>
+            )}
 
-              {/* -------- SECTION B: HEARO REFINE STUDIO (1 KOLOM -> 2 KOLOM HASIL KOREKSI) -------- */}
+            {/* -------- SECTION B: HEARO REFINE STUDIO -------- */}
+            {activeMenu === 'refine' && (
               <section className="space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
@@ -745,7 +695,10 @@ export default function StudentDashboard({ user, onLogout }) {
                   )}
                 </div>
               </section>
+            )}
 
+            {activeMenu === 'beranda' && (
+              <>
               {/* -------- SECTION C: JELAJAHI MODUL BELAJAR -------- */}
               <section className="space-y-4 pb-6">
                 <div className="flex items-center justify-between">
@@ -868,126 +821,12 @@ export default function StudentDashboard({ user, onLogout }) {
                   ))}
                 </div>
               </section>
+                </>
+              )}
             </>
           )}
 
-          {/* ================================================================= */}
-          {/* MENU 2: KAMUS BAHASA ISYARAT (SIBI AKTIF + BISINDO SEGERA HADIR)  */}
-          {/* ================================================================= */}
-          {activeMenu === 'kamus' && (
-            <div className="space-y-8 pb-6">
-              {/* Top Mode Switcher & Info Card */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 md:px-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-
-                {/* Tips Banner Kanan */}
-                <div className="bg-[#EEF4FF] border border-slate-200/60 px-4 py-3 rounded-xl flex items-center gap-2.5 text-xs text-slate-600 max-w-md">
-                  <Icon
-                    icon="lucide:lightbulb"
-                    className="w-4 h-4 text-[#007EDA] shrink-0"
-                  />
-                  <span className="leading-relaxed">
-                    SIBI cocok untuk ejaan formal & ujian sekolah.
-                  </span>
-                </div>
-              </div>
-
-              {/* Center Title & Subtitle */}
-              <div className="text-center space-y-2 pt-1">
-                <h2 className="text-2xl md:text-[28px] font-extrabold text-[#102A43] tracking-tight">
-                  Kamus Bahasa Isyarat
-                </h2>
-                <p className="text-xs md:text-sm text-slate-500 max-w-lg mx-auto leading-relaxed">
-                  Pilih jenis bahasa isyarat, lalu klik huruf atau angka untuk
-                  melihat gerakan tangannya secara instan.
-                </p>
-              </div>
-
-              {/* Grid Karakter SIBI vs Status BISINDO */}
-              {dictionaryType === 'SIBI' ? (
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-8 space-y-6">
-                  {/* Card Header */}
-                  <div className="flex items-center gap-2 text-xs md:text-sm font-extrabold text-[#102A43]">
-                    <Icon
-                      icon="lucide:layout-grid"
-                      className="w-4 h-4 text-[#007EDA]"
-                    />
-                    <span>Pilih Karakter untuk Dipelajari</span>
-                  </div>
-
-                  {/* Two-Column Split: Huruf A-Z (Kiri) | Divider | Angka 0-9 (Kanan) */}
-                  <div className="flex flex-col lg:flex-row items-stretch gap-6 lg:gap-8">
-                    {/* Grid Huruf A-Z */}
-                    <div className="flex-1 grid grid-cols-4 sm:grid-cols-7 gap-3">
-                      {SIBI_LETTERS.map((letter) => (
-                        <button
-                          key={letter}
-                          type="button"
-                          onClick={() => setSelectedChar(letter)}
-                          className={`aspect-square rounded-xl font-extrabold text-sm md:text-base flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                            selectedChar === letter
-                              ? 'bg-[#007EDA] text-white shadow-md scale-[1.03]'
-                              : 'bg-[#EEF4FF] text-[#102A43] hover:bg-[#007EDA] hover:text-white hover:shadow-sm'
-                          }`}
-                        >
-                          {letter}
-                        </button>
-                      ))}
-                    </div>
-
-                    {/* Garis Pemisah Vertikal Biru Muda */}
-                    <div className="hidden lg:block w-[3px] bg-[#7CC4FA] rounded-full self-stretch my-1"></div>
-                    <div className="block lg:hidden h-[2px] bg-[#7CC4FA] rounded-full w-full"></div>
-
-                    {/* Grid Angka 0-9 */}
-                    <div className="lg:w-[290px] xl:w-[320px] shrink-0 grid grid-cols-4 gap-3 content-start">
-                      {SIBI_NUMBERS.map((num) => (
-                        <button
-                          key={num}
-                          type="button"
-                          onClick={() => setSelectedChar(num)}
-                          className={`aspect-square rounded-xl font-extrabold text-sm md:text-base flex items-center justify-center transition-all duration-150 cursor-pointer ${
-                            selectedChar === num
-                              ? 'bg-[#007EDA] text-white shadow-md scale-[1.03]'
-                              : 'bg-[#EEF4FF] text-[#102A43] hover:bg-[#007EDA] hover:text-white hover:shadow-sm'
-                          }`}
-                        >
-                          {num}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                /* State untuk BISINDO (Belum ada isi / Segera Hadir) */
-                <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-12 text-center space-y-4">
-                  <div className="w-16 h-16 rounded-2xl bg-[#FEF9C3] border border-[#FDE047] text-[#102A43] flex items-center justify-center mx-auto">
-                    <Icon icon="lucide:hand-metal" className="w-8 h-8" />
-                  </div>
-                  <div className="space-y-1.5">
-                    <span className="inline-block bg-[#EEF4FF] text-[#007EDA] text-[11px] font-extrabold px-3 py-1 rounded-full">
-                      Dalam Pengembangan
-                    </span>
-                    <h3 className="text-lg font-extrabold text-[#102A43]">
-                      Kamus BISINDO (Alami Tuli) Segera Hadir
-                    </h3>
-                    <p className="text-xs md:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
-                      Saat ini koleksi kosakata visual lengkap tersedia pada
-                      bagian <strong>SIBI (Standar Sekolah)</strong>. Konten
-                      BISINDO sedang dalam tahap kurasi bersama Juru Bahasa
-                      Isyarat.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setDictionaryType('SIBI')}
-                    className="px-6 py-2.5 bg-[#007EDA] hover:bg-[#0066B2] text-white text-xs font-bold rounded-full transition cursor-pointer"
-                  >
-                    Buka Kamus SIBI Sekarang
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
+          {activeMenu === 'kamus' && <SibiDictionaryView />}
 
           {/* ================================================================= */}
           {/* KELAS YANG DIIKUTI DAN KODE GABUNG                               */}
@@ -1222,65 +1061,6 @@ export default function StudentDashboard({ user, onLogout }) {
 
 
       </div>
-
-      {/* ================= MODAL DETAIL GERAKAN ISYARAT SIBI ================= */}
-      {selectedChar && (
-        <div
-          onClick={() => setSelectedChar(null)}
-          className="fixed inset-0 bg-[#102A43]/60 backdrop-blur-xs z-50 flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-100 space-y-4"
-          >
-            {/* Header Modal: Titik Kuning + Judul & Tombol Close */}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <span className="w-3 h-3 rounded-full bg-[#FCD34D] shrink-0"></span>
-                <h3 className="text-base md:text-lg font-extrabold text-[#102A43]">
-                  {isNaN(Number(selectedChar))
-                    ? `Huruf ${selectedChar}`
-                    : `Angka ${selectedChar}`}{' '}
-                  – {dictionaryType}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setSelectedChar(null)}
-                title="Tutup"
-                className="w-9 h-9 rounded-full bg-white hover:bg-slate-100 text-slate-600 border border-slate-200/80 shadow-xs flex items-center justify-center transition cursor-pointer"
-              >
-                <Icon icon="lucide:x" className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Kotak Ilustrasi Tangan + Badge Tampak Depan */}
-            <div className="bg-[#EEF4FF] rounded-2xl p-6 relative flex items-center justify-center min-h-[240px]">
-              <img
-                src={selectedDictionaryEntry?.media_url || getSibiImageSrc(selectedChar)}
-                alt={`Isyarat ${selectedChar} - ${dictionaryType}`}
-                className="max-h-48 w-auto object-contain"
-              />
-
-              <span className="absolute bottom-4 left-4 bg-[#475569] text-white text-[11px] font-bold px-3.5 py-1.5 rounded-lg shadow-2xs">
-                Tampak Depan
-              </span>
-            </div>
-
-            {/* Kotak Petunjuk Gerakan Visual */}
-            <div className="bg-[#EEF4FF] rounded-2xl p-5 space-y-1.5">
-              <div className="text-[11px] font-extrabold uppercase tracking-wider text-[#007EDA]">
-                PETUNJUK GERAKAN VISUAL:
-              </div>
-              <p className="text-xs md:text-sm text-[#102A43] leading-relaxed">
-                {selectedDictionaryEntry?.deskripsi || SIBI_DESCRIPTIONS[selectedChar] ||
-                  'Peragakan posisi jari sesuai standar Sistem Isyarat Bahasa Indonesia (SIBI).'}
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
 
     </div>
   );

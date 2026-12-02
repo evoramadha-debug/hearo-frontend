@@ -263,14 +263,14 @@ export default function ParentDashboard({ user, onLogout }) {
         />
       )}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen z-40 bg-[#007EDA] text-white flex flex-col justify-between shrink-0 transition-all duration-200 ${
+        className={`fixed md:sticky top-0 left-0 h-dvh z-40 bg-[#007EDA] text-white flex flex-col justify-between overflow-hidden shrink-0 transition-all duration-200 ${
           isSidebarExpanded ? 'w-64 px-4' : 'w-[72px] items-center px-2'
         } py-5 ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Bagian Atas: Kontrol Sidebar, Logo & Navigasi */}
-        <div className="space-y-6 w-full">
+        {/* Bagian Atas: Kontrol Sidebar, Logo & Navigasi (scroll di layar pendek) */}
+        <div className="w-full flex-1 min-h-0 overflow-y-auto space-y-6">
           <button
             type="button"
             onClick={() => {
@@ -365,12 +365,13 @@ export default function ParentDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar */}
-        <div className="w-full pt-4 border-t border-white/15">
+        {/* Bagian Bawah: Keluar (selalu terlihat) */}
+        <div className="w-full pt-4 border-t border-white/15 shrink-0">
           <button
             type="button"
             onClick={() => onLogout?.()}
             title="Keluar"
+            aria-label="Keluar"
             className={`w-full flex items-center ${
               isSidebarExpanded
                 ? 'px-4 py-2.5 gap-3.5 justify-start'

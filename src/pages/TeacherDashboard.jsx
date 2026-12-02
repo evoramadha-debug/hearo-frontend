@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import HearoLogo from '../components/HearoLogo';
 import { apiRequest } from '../services/api';
@@ -386,6 +386,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     classId: '',
   });
   const [isSavingMaterial, setIsSavingMaterial] = useState(false);
+  const materialFileInputRef = useRef(null);
 
   // State Arena Kuis
   const [quizzes, setQuizzes] = useState([]);
@@ -602,16 +603,31 @@ export default function TeacherDashboard({ user, onLogout }) {
     setMaterialModal({ mode: 'edit', item });
   };
 
+  const resetMaterialFileInput = () => {
+    if (materialFileInputRef.current) {
+      materialFileInputRef.current.value = '';
+    }
+  };
+
   const handleMaterialFile = (file) => {
     if (!file) return;
-    const extension = file.name.split('.').pop()?.toLowerCase();
+    const extension = (file.name.split('.').pop() || '').toLowerCase();
+
     if (!MATERIAL_FILE_EXTENSIONS.includes(extension)) {
       setMaterialForm((current) => ({ ...current, file: null }));
+      resetMaterialFileInput();
       setApiError('Format file harus JPG, PNG, PDF, PPT, atau PPTX.');
+      return;
+    }
+    if (file.size === 0) {
+      setMaterialForm((current) => ({ ...current, file: null }));
+      resetMaterialFileInput();
+      setApiError('File yang dipilih kosong. Pilih file lain.');
       return;
     }
     if (file.size > MAX_MATERIAL_FILE_SIZE) {
       setMaterialForm((current) => ({ ...current, file: null }));
+      resetMaterialFileInput();
       setApiError('Ukuran file maksimal 10 MB.');
       return;
     }
@@ -662,8 +678,12 @@ export default function TeacherDashboard({ user, onLogout }) {
       );
       showToast(isEditing ? 'Perubahan materi berhasil disimpan.' : 'Materi pembelajaran berhasil ditambahkan.');
       setMaterialModal(null);
+      resetMaterialFileInput();
     } catch (error) {
-      setApiError(`Materi gagal disimpan: ${error.message}`);
+      const message = error.status === 413
+        ? 'File terlalu besar untuk server. Maksimal 10 MB.'
+        : error.message;
+      setApiError(`Materi gagal disimpan: ${message}`);
     } finally {
       setIsSavingMaterial(false);
     }
@@ -1033,14 +1053,14 @@ export default function TeacherDashboard({ user, onLogout }) {
         />
       )}
       <aside
-        className={`fixed md:sticky top-0 left-0 h-screen z-40 bg-[#007EDA] text-white flex flex-col justify-between shrink-0 transition-all duration-200 ${
+        className={`fixed md:sticky top-0 left-0 h-dvh z-40 bg-[#007EDA] text-white flex flex-col justify-between overflow-hidden shrink-0 transition-all duration-200 ${
           isSidebarExpanded ? 'w-64 px-4' : 'w-[72px] items-center px-2'
         } py-5 ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Bagian Atas: Logo & Menu Navigasi */}
-        <div className="space-y-6 w-full">
+        {/* Bagian Atas: Logo & Menu Navigasi (scroll di layar pendek) */}
+        <div className="w-full flex-1 min-h-0 overflow-y-auto space-y-6">
           <div
             className={`flex items-center ${
               isSidebarExpanded ? 'px-2 justify-start' : 'justify-center'
@@ -1142,12 +1162,13 @@ export default function TeacherDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar */}
-        <div className="w-full pt-4 border-t border-white/15">
+        {/* Bagian Bawah: Keluar (selalu terlihat) */}
+        <div className="w-full pt-4 border-t border-white/15 shrink-0">
           <button
             type="button"
             onClick={() => onLogout?.()}
             title="Keluar"
+            aria-label="Keluar"
             className={`w-full flex items-center ${
               isSidebarExpanded
                 ? 'px-4 py-2.5 gap-3.5 justify-start'
@@ -3423,7 +3444,7 @@ export default function TeacherDashboard({ user, onLogout }) {
          ==================================================================== */}
       {materialModal && (
         <div className="fixed inset-0 z-50 bg-[#0F233C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-md max-h-[90vh] overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl">
+          <div className="bg-white w-full max-w-md max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:p-6 shadow-2xl">
             <div className="text-center mb-5">
               <h4 className="text-lg sm:text-xl font-extrabold text-[#102A43]">
                 {materialModal.mode === 'add'
@@ -3462,9 +3483,9 @@ export default function TeacherDashboard({ user, onLogout }) {
                     'Klik untuk memilih atau seret file ke sini'}
                 </span>
                 <input
+                  ref={materialFileInputRef}
                   type="file"
                   accept={MATERIAL_FILE_ACCEPT}
-                  required={!materialModal.item?.filePath && !materialForm.file}
                   onChange={(event) =>
                     handleMaterialFile(event.target.files?.[0])
                   }

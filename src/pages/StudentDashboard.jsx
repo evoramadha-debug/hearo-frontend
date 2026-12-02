@@ -264,11 +264,11 @@ export default function StudentDashboard({ user, onLogout }) {
       <aside
         className={`${
           isSidebarExpanded ? 'w-64' : 'w-20'
-        } fixed md:sticky top-0 left-0 h-screen z-40 bg-[#007EDA] text-white flex flex-col justify-between transition-all duration-300 shrink-0 shadow-lg ${
+        } fixed md:sticky top-0 left-0 h-dvh z-40 bg-[#007EDA] text-white flex flex-col justify-between overflow-hidden transition-all duration-300 shrink-0 shadow-lg ${
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        <div className="p-4">
+        <div className="p-4 flex-1 min-h-0 overflow-y-auto">
           {/* Logo Area */}
           <div
             className={`flex items-center ${
@@ -378,12 +378,13 @@ export default function StudentDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar */}
-        <div className="p-4 border-t border-white/15">
+        {/* Bagian Bawah: Keluar (selalu terlihat) */}
+        <div className="p-4 border-t border-white/15 shrink-0">
           <button
             type="button"
             onClick={onLogout}
             title="Keluar"
+            aria-label="Keluar"
             className={`w-full flex items-center ${
               !isSidebarExpanded
                 ? 'justify-center px-0 py-2.5'

@@ -13,7 +13,8 @@ const SPOK_TAG_COLORS = {
 
 const MATERIAL_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'ppt', 'pptx'];
 const MATERIAL_FILE_ACCEPT = `.${MATERIAL_FILE_EXTENSIONS.join(',.')}`;
-const MAX_MATERIAL_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_MATERIAL_FILE_SIZE = 2 * 1024 * 1024;
+const MAX_MATERIAL_FILE_LABEL = '2 MB';
 
 // ============================================================================
 // DATA AWAL (DUMMY STATE UNTUK SIMULASI INTERAKTIF FRONTEND)
@@ -107,7 +108,7 @@ const INITIAL_MATERIALS = [
     title: 'Pengenalan Abjad Jari A-Z & Angka',
     date: '14 Okt 2024',
     timestamp: 1,
-    category: 'SIBI & BISINDO Dasar',
+    category: 'SIBI',
   },
   {
     id: 2,
@@ -457,9 +458,9 @@ export default function TeacherDashboard({ user, onLogout }) {
     { id: 'beranda', label: 'Beranda', icon: 'lucide:home' },
     { id: 'refine', label: 'Hearo Refine', icon: 'lucide:sparkles' },
     { id: 'kamus', label: 'Kamus', icon: 'lucide:book-open' },
-    { id: 'kelas', label: 'Kelas', icon: 'lucide:users-round' },
+    { id: 'kelas', label: 'Kelas', icon: 'lucide:school' },
     { id: 'riwayat', label: 'Riwayat Belajar', icon: 'lucide:file-edit' },
-    { id: 'hubungkan', label: 'Hubungkan', icon: 'lucide:users' },
+    { id: 'hubungkan', label: 'Hubungkan', icon: 'lucide:link-2' },
     { id: 'profil', label: 'Pengaturan & Profil', icon: 'lucide:settings' },
   ];
 
@@ -476,7 +477,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     kamus: {
       title: 'Kamus Bahasa Isyarat',
       subtitle:
-        'Eksplorasi ribuan kosakata SIBI dan BISINDO dengan panduan visual...',
+        'Eksplorasi ribuan kosakata SIBI dengan panduan visual...',
     },
     kelas: {
       title: 'Kelas',
@@ -628,7 +629,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     if (file.size > MAX_MATERIAL_FILE_SIZE) {
       setMaterialForm((current) => ({ ...current, file: null }));
       resetMaterialFileInput();
-      setApiError('Ukuran file maksimal 10 MB.');
+      setApiError(`Ukuran file maksimal ${MAX_MATERIAL_FILE_LABEL}.`);
       return;
     }
 
@@ -681,7 +682,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       resetMaterialFileInput();
     } catch (error) {
       const message = error.status === 413
-        ? 'File terlalu besar untuk server. Maksimal 10 MB.'
+        ? `File terlalu besar untuk server. Maksimal ${MAX_MATERIAL_FILE_LABEL}.`
         : error.message;
       setApiError(`Materi gagal disimpan: ${message}`);
     } finally {
@@ -927,6 +928,50 @@ export default function TeacherDashboard({ user, onLogout }) {
   const passRate = quizResults.length
     ? Math.round((quizResults.filter((result) => result.status === 'LULUS').length / quizResults.length) * 100)
     : 0;
+
+  // Ringkasan untuk halaman Riwayat Belajar (bersumber dari /guru/riwayat-murid)
+  const teacherAverageScore = quizResults.length
+    ? Math.round(
+        quizResults.reduce((total, result) => total + Number(result.score || 0), 0) /
+          quizResults.length
+      )
+    : 0;
+  const passedQuizCount = quizResults.filter((result) => result.status === 'LULUS').length;
+  const masteryPercent = quizResults.length
+    ? Math.round((passedQuizCount / quizResults.length) * 100)
+    : 0;
+
+  // Grafik progres nilai per siswa (maksimal 7 siswa agar tetap terbaca)
+  const progressChartStudents = studentSummaries.slice(0, 7);
+  const chartXStart = 60;
+  const chartXEnd = 605;
+  const chartYTop = 35;
+  const chartYBottom = 190;
+  const chartScoreToY = (score) =>
+    chartYBottom -
+    (Math.max(0, Math.min(100, Number(score) || 0)) / 100) *
+      (chartYBottom - chartYTop);
+  const progressChartPoints = progressChartStudents.map((student, index) => ({
+    ...student,
+    x:
+      progressChartStudents.length > 1
+        ? chartXStart +
+          (index * (chartXEnd - chartXStart)) / (progressChartStudents.length - 1)
+        : (chartXStart + chartXEnd) / 2,
+    y: chartScoreToY(student.avgScore),
+  }));
+  const progressChartPolyline = progressChartPoints
+    .map((point) => `${point.x},${point.y}`)
+    .join(' ');
+  const progressChartAreaPath = progressChartPoints.length
+    ? `M ${progressChartPoints[0].x} ${chartYBottom} L ${progressChartPoints
+        .map((point) => `${point.x} ${point.y}`)
+        .join(' L ')} L ${
+        progressChartPoints[progressChartPoints.length - 1].x
+      } ${chartYBottom} Z`
+    : '';
+  const chartPassY = chartScoreToY(70);
+
   const pendingLinkCount = connections.filter((connection) => connection.status === 'PENDING').length;
   const selectedDictionaryEntry = dictionaryEntries.find(
     (entry) =>
@@ -1294,7 +1339,7 @@ export default function TeacherDashboard({ user, onLogout }) {
 
                 <p className="text-xs md:text-sm text-slate-500 mt-2 max-w-xl leading-relaxed">
                   Pantau capaian gramatika SPOK, distribusi modul visual
-                  SIBI/BISINDO, serta status komunikasi orang tua dalam satu
+                  SIBI, serta status komunikasi orang tua dalam satu
                   ruang kendali.
                 </p>
               </section>
@@ -2487,18 +2532,19 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </div>
                   <div className="flex items-baseline gap-1">
                     <span className="text-3xl font-extrabold text-[#102A43]">
-                      76,5
+                      {teacherAverageScore}
                     </span>
                     <span className="text-sm font-semibold text-slate-400">
                       / 100
                     </span>
                   </div>
                   <p className="text-[11px] text-slate-400">
-                    Kuis lulus: 1 dari 2 • 2 pengerjaan
+                    Kuis lulus: {passedQuizCount} dari {quizResults.length} •{' '}
+                    {quizResults.length} pengerjaan
                   </p>
                 </div>
 
-                {/* Persentase Penguasaan (Donut 75%) */}
+                {/* Persentase Penguasaan (Donut) */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex items-center gap-5">
                   <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
                     <svg className="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
@@ -2511,7 +2557,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                       />
                       <path
                         className="text-[#007EDA]"
-                        strokeDasharray="75, 100"
+                        strokeDasharray={`${masteryPercent}, 100`}
                         strokeWidth="3.8"
                         strokeLinecap="round"
                         stroke="currentColor"
@@ -2520,7 +2566,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                       />
                     </svg>
                     <span className="absolute text-xs font-extrabold text-[#102A43]">
-                      75%
+                      {masteryPercent}%
                     </span>
                   </div>
 
@@ -2552,6 +2598,12 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
 
                 {/* SVG Line & Area Chart */}
+                {progressChartPoints.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-4 py-8 text-center text-xs text-slate-500">
+                    Grafik akan tampil setelah siswa di kelas Anda menyelesaikan
+                    kuis.
+                  </p>
+                ) : (
                 <div className="pt-2 overflow-x-auto">
                   <div className="min-w-[540px]">
                     <svg viewBox="0 0 640 230" className="w-full h-56">
@@ -2577,41 +2629,39 @@ export default function TeacherDashboard({ user, onLogout }) {
                       </defs>
 
                       {/* Label Sumbu Y */}
-                      <text x="20" y="35" fontSize="11" fill="#94A3B8">
-                        100
-                      </text>
-                      <text x="24" y="72" fontSize="11" fill="#94A3B8">
-                        80
-                      </text>
-                      <text x="24" y="109" fontSize="11" fill="#94A3B8">
-                        60
-                      </text>
-                      <text x="24" y="146" fontSize="11" fill="#94A3B8">
-                        40
-                      </text>
-                      <text x="24" y="183" fontSize="11" fill="#94A3B8">
-                        20
-                      </text>
+                      {[100, 80, 60, 40, 20].map((value) => (
+                        <text
+                          key={value}
+                          x="20"
+                          y={chartScoreToY(value) + 4}
+                          fontSize="11"
+                          fill="#94A3B8"
+                        >
+                          {value}
+                        </text>
+                      ))}
 
                       {/* Area Gradient */}
-                      <path
-                        d="M 60 132 L 185 45 L 385 88 L 605 33 L 605 190 L 60 190 Z"
-                        fill="url(#hearoAreaGrad)"
-                      />
+                      {progressChartAreaPath && (
+                        <path
+                          d={progressChartAreaPath}
+                          fill="url(#hearoAreaGrad)"
+                        />
+                      )}
 
                       {/* Garis Merah Putus-putus Skor Lulus (70) */}
                       <line
-                        x1="60"
-                        y1="88"
-                        x2="605"
-                        y2="88"
+                        x1={chartXStart}
+                        y1={chartPassY}
+                        x2={chartXEnd}
+                        y2={chartPassY}
                         stroke="#EF4444"
                         strokeWidth="1.5"
                         strokeDasharray="4 4"
                       />
                       <text
-                        x="62"
-                        y="102"
+                        x={chartXStart + 2}
+                        y={chartPassY + 14}
                         fontSize="10"
                         fontWeight="700"
                         fill="#EF4444"
@@ -2620,102 +2670,51 @@ export default function TeacherDashboard({ user, onLogout }) {
                       </text>
 
                       {/* Garis Kurva Biru */}
-                      <polyline
-                        fill="none"
-                        stroke="#007EDA"
-                        strokeWidth="2.5"
-                        points="60,132 185,45 385,88 605,33"
-                      />
+                      {progressChartPoints.length > 1 && (
+                        <polyline
+                          fill="none"
+                          stroke="#007EDA"
+                          strokeWidth="2.5"
+                          points={progressChartPolyline}
+                        />
+                      )}
 
-                      {/* Titik Data & Nilai */}
-                      <circle
-                        cx="60"
-                        cy="132"
-                        r="4"
-                        fill="#FFFFFF"
-                        stroke="#007EDA"
-                        strokeWidth="2.5"
-                      />
-                      <text
-                        x="54"
-                        y="122"
-                        fontSize="10"
-                        fontWeight="700"
-                        fill="#102A43"
-                      >
-                        45
-                      </text>
-
-                      <circle
-                        cx="185"
-                        cy="45"
-                        r="4"
-                        fill="#FFFFFF"
-                        stroke="#007EDA"
-                        strokeWidth="2.5"
-                      />
-                      <text
-                        x="179"
-                        y="35"
-                        fontSize="10"
-                        fontWeight="700"
-                        fill="#102A43"
-                      >
-                        92
-                      </text>
-
-                      <circle
-                        cx="385"
-                        cy="88"
-                        r="4"
-                        fill="#FFFFFF"
-                        stroke="#007EDA"
-                        strokeWidth="2.5"
-                      />
-                      <text
-                        x="379"
-                        y="78"
-                        fontSize="10"
-                        fontWeight="700"
-                        fill="#102A43"
-                      >
-                        70
-                      </text>
-
-                      <circle
-                        cx="605"
-                        cy="33"
-                        r="4.5"
-                        fill="#FFFFFF"
-                        stroke="#EF4444"
-                        strokeWidth="2.5"
-                      />
-                      <text
-                        x="598"
-                        y="23"
-                        fontSize="10"
-                        fontWeight="700"
-                        fill="#102A43"
-                      >
-                        99
-                      </text>
-
-                      {/* Label Nama Siswa di Bawah */}
-                      <text x="50" y="215" fontSize="11" fill="#64748B">
-                        Fauz
-                      </text>
-                      <text x="168" y="215" fontSize="11" fill="#64748B">
-                        Annisa
-                      </text>
-                      <text x="368" y="215" fontSize="11" fill="#64748B">
-                        Dimas
-                      </text>
-                      <text x="592" y="215" fontSize="11" fill="#64748B">
-                        Budi
-                      </text>
+                      {/* Titik Data, Nilai & Nama Siswa */}
+                      {progressChartPoints.map((point, index) => (
+                        <g key={point.id ?? `${point.name}-${index}`}>
+                          <circle
+                            cx={point.x}
+                            cy={point.y}
+                            r="4"
+                            fill="#FFFFFF"
+                            stroke="#007EDA"
+                            strokeWidth="2.5"
+                          />
+                          <text
+                            x={point.x}
+                            y={point.y - 10}
+                            textAnchor="middle"
+                            fontSize="10"
+                            fontWeight="700"
+                            fill="#102A43"
+                          >
+                            {point.avgScore}
+                          </text>
+                          <text
+                            x={point.x}
+                            y="215"
+                            textAnchor="middle"
+                            fontSize="11"
+                            fill="#64748B"
+                          >
+                            {point.name.split(' ')[0]}
+                          </text>
+                        </g>
+                      ))}
                     </svg>
                   </div>
                 </div>
+                )}
               </div>
 
               {/* Tabel Rincian Progres Siswa */}
@@ -3494,7 +3493,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                 />
               </label>
               <p className="text-xs text-slate-500 -mt-2">
-                Maksimal 10 MB. Format: JPG, PNG, PDF, PPT, atau PPTX.
+                Maksimal {MAX_MATERIAL_FILE_LABEL}. Format: JPG, PNG, PDF, PPT, atau PPTX.
               </p>
 
               <div>

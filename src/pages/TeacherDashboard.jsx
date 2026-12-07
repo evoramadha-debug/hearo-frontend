@@ -3464,7 +3464,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                                 correctSentence: e.target.value,
                               })
                             }
-                            placeholder="Contoh: NIKU HAGA DIPA"
+                            placeholder="Contoh: Ibu Pergi Ke Pasar"
                             className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                           />
                           <p className="text-[11px] text-slate-400">

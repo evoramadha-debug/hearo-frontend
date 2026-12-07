@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import HearoLogo from '../components/HearoLogo';
 import StudentMateriView from '../components/StudentMateriView';
@@ -6,6 +6,7 @@ import StudentQuizView from '../components/StudentQuizView';
 import StudentRiwayatView from '../components/StudentRiwayatView';
 import StudentProfilView from '../components/StudentProfilView';
 import SibiDictionaryView from '../components/SibiDictionaryView';
+import useRealtimeContent from '../hooks/useRealtimeContent';
 import { apiRequest } from '../services/api';
 import hearoIcon from '../assets/logo-icon.svg';
 import {
@@ -36,58 +37,123 @@ export default function StudentDashboard({ user, onLogout }) {
   const [classCode, setClassCode] = useState('');
   const [isJoiningClass, setIsJoiningClass] = useState(false);
   const [apiError, setApiError] = useState('');
+  const [isReady, setIsReady] = useState(false);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [liveNotice, setLiveNotice] = useState('');
+  const rawCountsRef = useRef({ materi: 0, kuis: 0 });
+  const noticeTimerRef = useRef(null);
+
+  const loadLearningData = useCallback(async ({ background = false } = {}) => {
+    if (background) setIsRefreshing(true);
+    try {
+      const [
+        classesResponse,
+        materiResponse,
+        quizResponse,
+        historyResponse,
+        parentResponse,
+      ] = await Promise.all([
+        apiRequest('/kelas'),
+        apiRequest('/materi'),
+        apiRequest('/kuis'),
+        apiRequest('/riwayat-belajar'),
+        apiRequest('/siswa/orang-tua'),
+      ]);
+
+      setClasses(classesResponse.data || []);
+      setMaterials((materiResponse.data || []).map(adaptMaterial));
+      const history = (historyResponse.data || []).map(adaptLearningHistory);
+      const latestScoreByQuiz = new Map();
+      history.forEach((attempt) => {
+        if (!latestScoreByQuiz.has(attempt.quizId)) {
+          latestScoreByQuiz.set(attempt.quizId, attempt);
+        }
+      });
+      setQuizzes(
+        (quizResponse.data || [])
+          .map(adaptQuiz)
+          .filter((quiz) => quiz.questions.length > 0)
+          .map((quiz) => {
+            const latestAttempt = latestScoreByQuiz.get(quiz.id);
+            return latestAttempt
+              ? {
+                  ...quiz,
+                  lastScore: latestAttempt.score,
+                  status: latestAttempt.passed ? 'passed' : 'attempted',
+                }
+              : quiz;
+          })
+      );
+      setLearningHistory(history);
+      setConnectedParents((parentResponse.data || []).map((parent) => ({
+        id: parent.id_orang_tua,
+        name: parent.nama,
+        email: parent.email,
+        phone: parent.no_telepon || '',
+      })));
+      rawCountsRef.current = {
+        materi: (materiResponse.data || []).length,
+        kuis: (quizResponse.data || []).length,
+      };
+
+      if (!background) {
+        setApiError('');
+      } else {
+        setApiError((current) =>
+          current.startsWith('Gagal memuat data belajar') ? '' : current
+        );
+      }
+      return true;
+    } catch (error) {
+      if (!background) setApiError(`Gagal memuat data belajar: ${error.message}`);
+      return false;
+    } finally {
+      if (background) setIsRefreshing(false);
+      setIsReady(true);
+    }
+  }, []);
 
   useEffect(() => {
-    let active = true;
-    Promise.all([
-      apiRequest('/kelas'),
-      apiRequest('/materi'),
-      apiRequest('/kuis'),
-      apiRequest('/riwayat-belajar'),
-      apiRequest('/siswa/orang-tua'),
-    ])
-      .then(([classesResponse, materiResponse, quizResponse, historyResponse, parentResponse]) => {
-        if (!active) return;
-        setClasses(classesResponse.data || []);
-        setMaterials((materiResponse.data || []).map(adaptMaterial));
-        const history = (historyResponse.data || []).map(adaptLearningHistory);
-        const latestScoreByQuiz = new Map();
-        history.forEach((attempt) => {
-          if (!latestScoreByQuiz.has(attempt.quizId)) {
-            latestScoreByQuiz.set(attempt.quizId, attempt);
-          }
-        });
-        setQuizzes(
-          (quizResponse.data || [])
-            .map(adaptQuiz)
-            .filter((quiz) => quiz.questions.length > 0)
-            .map((quiz) => {
-              const latestAttempt = latestScoreByQuiz.get(quiz.id);
-              return latestAttempt
-                ? {
-                    ...quiz,
-                    lastScore: latestAttempt.score,
-                    status: latestAttempt.passed ? 'passed' : 'attempted',
-                  }
-                : quiz;
-            })
-        );
-        setLearningHistory(history);
-        setConnectedParents((parentResponse.data || []).map((parent) => ({
-          id: parent.id_orang_tua,
-          name: parent.nama,
-          email: parent.email,
-          phone: parent.no_telepon || '',
-        })));
-      })
-      .catch((error) => {
-        if (active) setApiError(`Gagal memuat data belajar: ${error.message}`);
-      });
+    loadLearningData();
+  }, [loadLearningData]);
 
-    return () => {
-      active = false;
-    };
+  useEffect(() => () => {
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
   }, []);
+
+  const handleRealtimeChange = useCallback(async (changes, _data, reason) => {
+    const success = await loadLearningData({ background: true });
+    if (!success) return false;
+
+    // Pemeriksaan pertama hanya menyamakan baseline; jangan tampilkan toast.
+    if (reason === 'baseline') return true;
+
+    const labels = [];
+    if (changes?.materi) labels.push('materi');
+    if (changes?.kuis) labels.push('kuis');
+    const label = labels.length === 2
+      ? 'Materi dan kuis baru'
+      : labels[0] === 'kuis'
+        ? 'Kuis baru'
+        : 'Materi baru';
+
+    setLiveNotice(`${label} sudah ditambahkan. Halaman ini diperbarui otomatis.`);
+    if (noticeTimerRef.current) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => setLiveNotice(''), 8000);
+    return true;
+  }, [loadLearningData]);
+
+  useRealtimeContent({
+    enabled: isReady,
+    onContentChange: handleRealtimeChange,
+    getSnapshot: () => rawCountsRef.current,
+    // Lebih responsif saat siswa sedang membuka kelas, lebih hemat di menu lain.
+    intervalMs: activeMenu === 'kelas' ? 10000 : 30000,
+  });
 
   // State interaktif untuk Hearo Refine Studio (Koreksi SPOK)
   const [signInput, setSignInput] = useState('');
@@ -241,12 +307,9 @@ export default function StudentDashboard({ user, onLogout }) {
       setSelectedClassId(String(response.data.id_kelas));
       setClassTab('stream');
       setActiveMenu('kelas');
-      const [materiResponse, quizResponse] = await Promise.all([
-        apiRequest('/materi'),
-        apiRequest('/kuis'),
-      ]);
-      setMaterials((materiResponse.data || []).map(adaptMaterial));
-      setQuizzes((quizResponse.data || []).map(adaptQuiz).filter((quiz) => quiz.questions.length > 0));
+      // Muat ulang seluruh data kelas (sekaligus memperbarui pembanding
+      // realtime) supaya materi/kuis kelas baru langsung terlihat.
+      await loadLearningData({ background: true });
       setClassCode('');
     } catch (error) {
       setApiError(`Gagal bergabung ke kelas: ${error.message}`);
@@ -504,6 +567,31 @@ export default function StudentDashboard({ user, onLogout }) {
           {apiError && (
             <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
               {apiError}
+            </p>
+          )}
+          {liveNotice && (
+            <div
+              role="status"
+              className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"
+            >
+              <span className="flex items-center gap-2">
+                <Icon icon="lucide:refresh-cw" className="h-4 w-4 shrink-0 text-emerald-600" />
+                <span>{liveNotice}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setLiveNotice('')}
+                aria-label="Tutup notifikasi"
+                className="rounded-lg p-1 text-emerald-700 hover:bg-emerald-100"
+              >
+                <Icon icon="lucide:x" className="h-4 w-4" />
+              </button>
+            </div>
+          )}
+          {isRefreshing && (
+            <p className="flex items-center gap-2 text-xs font-semibold text-[#007EDA]">
+              <Icon icon="lucide:loader-circle" className="h-3.5 w-3.5 animate-spin" />
+              Memperbarui konten kelas...
             </p>
           )}
           {(activeMenu === 'beranda' || activeMenu === 'refine') && (

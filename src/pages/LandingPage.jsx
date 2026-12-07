@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Icon } from '@iconify/react';
 import HearoLogo from '../components/HearoLogo';
+import mobileAppImg from '../assets/mobile-app.png';
 
 // Otomatis memuat seluruh gambar kamus dari src/assets/sibi/
 const sibiModules = import.meta.glob(
@@ -940,13 +941,12 @@ export default function LandingPage({
             </svg>
 
             {/* Phone Frame Preview */}
-            <div className="w-28 sm:w-32 h-44 sm:h-48 rounded-[22px] bg-[#0F263E] border-[4px] border-[#1E3B5A] flex flex-col items-center justify-center gap-2.5 shadow-xl shrink-0">
-              <div className="w-12 h-12 rounded-2xl bg-[#007EDA] flex items-center justify-center shadow-md">
-                <HearoLogo variant="icon" className="[&_svg]:w-8 [&_svg]:h-8 [&_img]:w-8 [&_img]:h-8" />
-              </div>
-              <span className="text-sm font-extrabold tracking-tight text-white">
-                Hearo
-              </span>
+            <div className="w-32 sm:w-36 h-56 sm:h-64 rounded-[24px] bg-[#0F263E] border-[4px] border-[#1E3B5A] overflow-hidden shadow-xl shrink-0">
+              <img
+                src={mobileAppImg}
+                alt="Tampilan Aplikasi Mobile Hearo"
+                className="w-full h-full object-cover object-top"
+              />
             </div>
 
             {/* Banner Copy */}

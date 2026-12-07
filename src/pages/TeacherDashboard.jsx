@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Icon } from '@iconify/react';
 import HearoLogo from '../components/HearoLogo';
+import SibiDictionaryView from '../components/SibiDictionaryView';
 import { apiRequest } from '../services/api';
 import { adaptMaterial } from '../services/adapters';
 
@@ -15,236 +16,7 @@ const MATERIAL_FILE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'pdf', 'ppt', 'pptx'];
 const MATERIAL_FILE_ACCEPT = `.${MATERIAL_FILE_EXTENSIONS.join(',.')}`;
 const MAX_MATERIAL_FILE_SIZE = 2 * 1024 * 1024;
 const MAX_MATERIAL_FILE_LABEL = '2 MB';
-
-// ============================================================================
-// DATA AWAL (DUMMY STATE UNTUK SIMULASI INTERAKTIF FRONTEND)
-// ============================================================================
-const INITIAL_QUIZ_RESULTS = [
-  {
-    id: 1,
-    initials: 'BS',
-    avatarBg: 'bg-[#007EDA]',
-    name: 'Budi Santoso',
-    nisn: '00812983',
-    kelas: '10-A',
-    quizTitle: 'Pola SPOK Dasar',
-    subTag: 'SIBI',
-    level: 'A1',
-    topic: 'Bahasa Indonesia',
-    score: 95,
-    status: 'LULUS',
-    date: 'Hari ini, 14:20',
-    note: 'Siswa mampu menyusun pola Subjek-Predikat-Objek-Keterangan dengan sangat baik.',
-  },
-  {
-    id: 2,
-    initials: 'SR',
-    avatarBg: 'bg-[#007EDA]',
-    name: 'Siti Rahma',
-    nisn: '00812984',
-    kelas: '10-A',
-    quizTitle: 'Kosakata BISINDO Rumah',
-    subTag: '',
-    level: 'A1',
-    topic: 'Kosakata Visual',
-    score: 80,
-    status: 'LULUS',
-    date: 'Hari ini, 11:05',
-    note: 'Pemahaman isyarat benda di lingkungan rumah sudah tepat dan konsisten.',
-  },
-  {
-    id: 3,
-    initials: 'AF',
-    avatarBg: 'bg-[#DC2626]',
-    name: 'Ahmad Fauzi',
-    nisn: '00812988',
-    kelas: '10-A',
-    quizTitle: 'Objek vs Keterangan',
-    subTag: '',
-    level: 'B1',
-    topic: 'Struktur Kompleks',
-    score: 55,
-    status: 'REMIDIAL',
-    date: 'Hari ini, 09:30',
-    note: '',
-  },
-  {
-    id: 4,
-    initials: 'DL',
-    avatarBg: 'bg-[#475569]',
-    name: 'Dewi Lestari',
-    nisn: '00812991',
-    kelas: '10-B',
-    quizTitle: 'Kalimat Majemuk Setara',
-    subTag: '',
-    level: 'B1',
-    topic: 'Konjungsi Koordinatif',
-    score: 85,
-    status: 'LULUS',
-    date: 'Kemarin, 16:15',
-    note: 'Penggunaan kata hubung "dan" serta "tetapi" dalam kalimat baku sudah sesuai.',
-  },
-  {
-    id: 5,
-    initials: 'RH',
-    avatarBg: 'bg-[#DC2626]',
-    name: 'Rian Hidayat',
-    nisn: '00812995',
-    kelas: '10-B',
-    quizTitle: 'Konjungsi SIBI',
-    subTag: '',
-    level: 'A1',
-    topic: 'Gerakan Isyarat Kata Hubung',
-    score: 60,
-    status: 'REMIDIAL',
-    date: 'Kemarin, 13:40',
-    note: '',
-  },
-];
-
-const INITIAL_MATERIALS = [
-  {
-    id: 1,
-    title: 'Pengenalan Abjad Jari A-Z & Angka',
-    date: '14 Okt 2024',
-    timestamp: 1,
-    category: 'SIBI',
-  },
-  {
-    id: 2,
-    title: 'Kosakata Kata Kerja Sehari-hari (Makan, Minum, Tidur)',
-    date: '18 Okt 2024',
-    timestamp: 2,
-    category: 'Kosakata Visual',
-  },
-  {
-    id: 3,
-    title: 'Penggunaan Kalimat Tanya',
-    date: '22 Okt 2024',
-    timestamp: 3,
-    category: 'Struktur SPOK',
-  },
-];
-
-const INITIAL_QUIZZES = [
-  {
-    id: 1,
-    title: 'Objek dan keterangan tempat',
-    material: 'Materi: Struktur Subjek & Predikat Sehari-hari',
-    passingScore: 70,
-  },
-  {
-    id: 2,
-    title: 'Kata kerja sebagai predikat',
-    material: 'Materi: Latihan Kalimat Tanya (5W1H Visual)',
-    passingScore: 75,
-  },
-  {
-    id: 3,
-    title: 'Pola SPOK Dasar SIBI',
-    material: 'Materi: Pengenalan Kalimat Baku Bahasa Indonesia',
-    passingScore: 70,
-  },
-];
-
-const INITIAL_CONNECTIONS = [
-  {
-    id: 1,
-    initials: 'BP',
-    name: 'Budi Pratama',
-    nisn: '0084920194',
-    kelas: 'Kelas 10-A',
-    email: 'budi.pratama@gmail.com',
-    parentName: 'Burhan',
-    parentEmail: 'burhan.wali@gmail.com',
-    status: 'PENDING', // 'PENDING' | 'CONNECTED' | 'UNLINKED'
-  },
-  {
-    id: 2,
-    initials: 'FMV',
-    name: 'Fauz Mulya Vaifriel',
-    nisn: '0102748391',
-    kelas: 'Kelas 10-A',
-    email: 'Fauzmulya22@gmail.com',
-    parentName: 'Arilmulya',
-    parentEmail: 'arilmulya.ortu@gmail.com',
-    status: 'CONNECTED',
-  },
-  {
-    id: 3,
-    initials: 'DA',
-    name: 'Dimas Arya',
-    nisn: '0083719284',
-    kelas: 'Kelas 10-A',
-    email: 'dimas.a@gmail.com',
-    parentName: '',
-    parentEmail: '',
-    status: 'UNLINKED',
-  },
-  {
-    id: 4,
-    initials: 'AZ',
-    name: 'Annisa Zahra',
-    nisn: '0089201938',
-    kelas: 'Kelas 10-A',
-    email: 'annisa.z@gmail.com',
-    parentName: 'Hendra Gunawan',
-    parentEmail: 'hendra.g@gmail.com',
-    status: 'CONNECTED',
-  },
-];
-
-const HISTORY_TABLE_DATA = [
-  {
-    id: 1,
-    initials: 'BP',
-    name: 'Fauz Mulya Vaifriel',
-    nisn: '0102748391',
-    kelas: '10-A',
-    progress: 45,
-    avgScore: 45,
-    lastQuiz: 'kata kerja sebagai predikat',
-  },
-  {
-    id: 2,
-    initials: 'AR',
-    name: 'Annisa Rahma',
-    nisn: '0084920211',
-    kelas: '10-A',
-    progress: 92,
-    avgScore: 92,
-    lastQuiz: 'kata kerja sebagai Predikat',
-  },
-  {
-    id: 3,
-    initials: 'DA',
-    name: 'Dimas Arya',
-    nisn: '0083719284',
-    kelas: '10-A',
-    progress: 70,
-    avgScore: 70,
-    lastQuiz: 'Objek dan keterangan tempat',
-  },
-  {
-    id: 4,
-    initials: 'BS',
-    name: 'Budi Santoso',
-    nisn: '00812983',
-    kelas: '10-A',
-    progress: 99,
-    avgScore: 99,
-    lastQuiz: 'Pola SPOK Dasar',
-  },
-];
-
-const CHART_DATA = [
-  { kelas: '10-A', nilai: 86, barColor: 'bg-[#007EDA]' },
-  { kelas: '11-A', nilai: 74, barColor: 'bg-[#004C8C]' },
-  { kelas: '12-A', nilai: 71, barColor: 'bg-[#FCD34D]' },
-];
-
-const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
-const NUMBERS = '0123456789'.split('');
+const OPTION_LABELS = ['A', 'B', 'C', 'D'];
 
 const mapTeacherMaterial = (material) => {
   const adapted = adaptMaterial(material);
@@ -269,13 +41,21 @@ const mapTeacherQuiz = (quiz) => ({
   passingScore: quiz.skor_lulus,
 });
 
+const createEmptyQuestion = (type = 'susun_kata') => ({
+  type, // 'susun_kata' | 'pilihan_ganda'
+  correctSentence: '',
+  questionText: '',
+  options: ['', '', '', ''],
+  correctOptionIndex: 0,
+});
+
 const createQuizForm = (classId = '', materialId = '') => ({
   title: '',
   classId,
   materialId,
   passingScore: 70,
   questionPrompt: '',
-  questions: [{ correctSentence: '' }],
+  questions: [createEmptyQuestion('susun_kata')],
 });
 
 const mapTeacherResult = (result) => {
@@ -370,11 +150,6 @@ export default function TeacherDashboard({ user, onLogout }) {
   const [activeStudentModal, setActiveStudentModal] = useState(null);
   const [teacherNoteDraft, setTeacherNoteDraft] = useState('');
 
-  // State Kamus Bahasa Isyarat
-  const [signMode] = useState('SIBI'); // 'SIBI' | 'BISINDO'
-  const [selectedChar, setSelectedChar] = useState(null);
-  const [dictionaryEntries, setDictionaryEntries] = useState([]);
-
   // State Materi Belajar
   const [materials, setMaterials] = useState([]);
   const [materialSearch, setMaterialSearch] = useState('');
@@ -433,16 +208,14 @@ export default function TeacherDashboard({ user, onLogout }) {
       apiRequest('/kuis'),
       apiRequest('/guru/link-requests'),
       apiRequest('/guru/riwayat-murid'),
-      apiRequest('/kamus'),
     ])
-      .then(([classesResponse, materialsResponse, quizzesResponse, linksResponse, historyResponse, dictionaryResponse]) => {
+      .then(([classesResponse, materialsResponse, quizzesResponse, linksResponse, historyResponse]) => {
         if (!active) return;
         setClasses(classesResponse.data || []);
         setMaterials((materialsResponse.data || []).map(mapTeacherMaterial));
         setQuizzes((quizzesResponse.data || []).map(mapTeacherQuiz));
         setConnections((linksResponse.data || []).map(mapLinkRequest));
         setQuizResults((historyResponse.data || []).map(mapTeacherResult));
-        setDictionaryEntries(dictionaryResponse.data || []);
       })
       .catch((error) => {
         if (active) setApiError(`Gagal memuat data guru: ${error.message}`);
@@ -453,7 +226,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     };
   }, []);
 
-  // Daftar Menu Sidebar (persis sesuai desain expanded sidebar)
+  // Daftar Menu Sidebar
   const navItems = [
     { id: 'beranda', label: 'Beranda', icon: 'lucide:home' },
     { id: 'refine', label: 'Hearo Refine', icon: 'lucide:sparkles' },
@@ -477,7 +250,7 @@ export default function TeacherDashboard({ user, onLogout }) {
     kamus: {
       title: 'Kamus Bahasa Isyarat',
       subtitle:
-        'Eksplorasi ribuan kosakata SIBI dengan panduan visual...',
+        'Eksplorasi kosakata SIBI dengan panduan visual yang jelas.',
     },
     kelas: {
       title: 'Kelas',
@@ -702,7 +475,7 @@ export default function TeacherDashboard({ user, onLogout }) {
   };
 
   // ==========================================================================
-  // HANDLERS ARENA KUIS
+  // HANDLERS ARENA KUIS (SUSUN KATA & PILIHAN GANDA)
   // ==========================================================================
   const handleQuizDetailsNext = (e) => {
     e.preventDefault();
@@ -728,12 +501,24 @@ export default function TeacherDashboard({ user, onLogout }) {
     setQuizStep(2);
   };
 
-  const updateQuizQuestion = (questionIndex, correctSentence) => {
+  const updateQuizQuestion = (questionIndex, patch) => {
     setQuizForm((current) => ({
       ...current,
       questions: current.questions.map((question, index) =>
-        index === questionIndex ? { ...question, correctSentence } : question
+        index === questionIndex ? { ...question, ...patch } : question
       ),
+    }));
+  };
+
+  const updateQuizOption = (questionIndex, optionIndex, value) => {
+    setQuizForm((current) => ({
+      ...current,
+      questions: current.questions.map((question, index) => {
+        if (index !== questionIndex) return question;
+        const nextOptions = [...question.options];
+        nextOptions[optionIndex] = value;
+        return { ...question, options: nextOptions };
+      }),
     }));
   };
 
@@ -745,26 +530,67 @@ export default function TeacherDashboard({ user, onLogout }) {
 
   const handleAddQuiz = async (e) => {
     e.preventDefault();
-    const questions = quizForm.questions.map((question) => {
-      const correctSentence = question.correctSentence.trim();
-      return {
-        correctSentence,
-        words: correctSentence.split(/\s+/).filter(Boolean),
-      };
-    });
-    const invalidQuestionIndex = questions.findIndex(
-      (question) => question.words.length < 2
-    );
-    if (invalidQuestionIndex !== -1) {
-      setQuizFormError(
-        `Jawaban Soal ${invalidQuestionIndex + 1} harus berisi minimal dua kata.`
-      );
-      return;
-    }
     if (!quizForm.questions.length) {
       setQuizFormError('Tambahkan minimal satu soal.');
       return;
     }
+
+    const formattedQuestions = [];
+
+    for (let i = 0; i < quizForm.questions.length; i += 1) {
+      const q = quizForm.questions[i];
+
+      if (q.type === 'pilihan_ganda') {
+        const promptText = q.questionText.trim();
+        if (!promptText) {
+          setQuizFormError(`Pertanyaan pada Soal ${i + 1} wajib diisi.`);
+          return;
+        }
+        const trimmedOptions = q.options.map((opt) => opt.trim());
+        if (trimmedOptions.some((opt) => !opt)) {
+          setQuizFormError(
+            `Semua pilihan jawaban (A, B, C, D) pada Soal ${i + 1} wajib diisi.`
+          );
+          return;
+        }
+        const uniqueOptions = new Set(
+          trimmedOptions.map((opt) => opt.toLowerCase())
+        );
+        if (uniqueOptions.size < 4) {
+          setQuizFormError(
+            `Pilihan jawaban A, B, C, D pada Soal ${i + 1} tidak boleh sama.`
+          );
+          return;
+        }
+        const correctAnswer =
+          trimmedOptions[q.correctOptionIndex] ?? trimmedOptions[0];
+
+        formattedQuestions.push({
+          tipe_soal: 'pilihan_ganda',
+          instruksi: promptText,
+          kalimat_benar: correctAnswer,
+          kata_soal: null,
+          opsi_jawaban: trimmedOptions,
+        });
+      } else {
+        const correctSentence = q.correctSentence.trim();
+        const words = correctSentence.split(/\s+/).filter(Boolean);
+        if (words.length < 2) {
+          setQuizFormError(
+            `Jawaban Soal ${i + 1} harus berisi minimal dua kata.`
+          );
+          return;
+        }
+        formattedQuestions.push({
+          tipe_soal: 'susun_kata',
+          instruksi: quizForm.questionPrompt.trim(),
+          kalimat_benar: correctSentence,
+          kata_soal: words,
+          opsi_jawaban: null,
+        });
+      }
+    }
+
     setIsSavingQuiz(true);
     setQuizFormError('');
     try {
@@ -775,11 +601,7 @@ export default function TeacherDashboard({ user, onLogout }) {
           id_kelas: Number(quizForm.classId),
           judul: quizForm.title.trim(),
           skor_lulus: Number(quizForm.passingScore),
-          soal: questions.map((question) => ({
-            instruksi: quizForm.questionPrompt.trim(),
-            kalimat_benar: question.correctSentence,
-            kata_soal: question.words,
-          })),
+          soal: formattedQuestions,
         },
       });
       setQuizzes((current) => [mapTeacherQuiz(response.data), ...current]);
@@ -973,11 +795,6 @@ export default function TeacherDashboard({ user, onLogout }) {
   const chartPassY = chartScoreToY(70);
 
   const pendingLinkCount = connections.filter((connection) => connection.status === 'PENDING').length;
-  const selectedDictionaryEntry = dictionaryEntries.find(
-    (entry) =>
-      entry.karakter?.toUpperCase() === selectedChar?.toUpperCase() &&
-      entry.jenis_bahasa === signMode
-  );
 
   const handleApproveParent = async (id) => {
     try {
@@ -1104,7 +921,7 @@ export default function TeacherDashboard({ user, onLogout }) {
           isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full md:translate-x-0'
         }`}
       >
-        {/* Bagian Atas: Logo & Menu Navigasi (scroll di layar pendek) */}
+        {/* Bagian Atas: Logo & Menu Navigasi */}
         <div className="w-full flex-1 min-h-0 overflow-y-auto space-y-6">
           <div
             className={`flex items-center ${
@@ -1207,7 +1024,7 @@ export default function TeacherDashboard({ user, onLogout }) {
           </nav>
         </div>
 
-        {/* Bagian Bawah: Keluar (selalu terlihat) */}
+        {/* Bagian Bawah: Keluar */}
         <div className="w-full pt-4 border-t border-white/15 shrink-0">
           <button
             type="button"
@@ -1255,7 +1072,6 @@ export default function TeacherDashboard({ user, onLogout }) {
           </div>
 
           <div className="flex items-center gap-2 sm:gap-4 shrink-0">
-            {/* Badge Peran Guru */}
             <span className="inline-flex items-center gap-1.5 bg-[#FCD34D] text-[#102A43] text-[11px] font-extrabold px-3.5 py-1.5 rounded-full tracking-wide uppercase shadow-2xs">
               <Icon icon="lucide:graduation-cap" className="w-3.5 h-3.5" />
               <span>GURU</span>
@@ -1263,7 +1079,6 @@ export default function TeacherDashboard({ user, onLogout }) {
 
             <div className="h-7 w-px bg-slate-200"></div>
 
-            {/* Profil Guru (klik untuk menuju Pengaturan & Profil) */}
             <button
               type="button"
               onClick={() => setActiveNav('profil')}
@@ -2048,82 +1863,10 @@ export default function TeacherDashboard({ user, onLogout }) {
           {/* ================================================================
               TAB 2: KAMUS BAHASA ISYARAT
              ================================================================ */}
-          {activeNav === 'kamus' && (
-            <div className="space-y-6">
-              {/* Bar Switcher SIBI / BISINDO & Info */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 md:p-5 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
-
-                <div className="bg-[#EEF4FF] border border-sky-100 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs text-slate-600 max-w-md">
-                  <Icon
-                    icon="lucide:lightbulb"
-                    className="w-4 h-4 text-[#007EDA] shrink-0"
-                  />
-                  <span>
-                    <strong className="text-[#102A43]">SIBI</strong> cocok untuk
-                    ejaan formal &amp; ujian sekolah;{' '}
-                  </span>
-                </div>
-              </div>
-
-              {/* Judul Tengah Kamus */}
-              <div className="text-center max-w-lg mx-auto space-y-1.5 py-1">
-                <h2 className="text-2xl font-extrabold text-[#102A43]">
-                  Kamus Bahasa Isyarat
-                </h2>
-                <p className="text-xs text-slate-500 leading-relaxed">
-                  Pilih jenis bahasa isyarat, lalu klik huruf atau angka untuk
-                  melihat gerakan tangannya secara instan.
-                </p>
-              </div>
-
-              {/* Grid Kartu Karakter A-Z & 0-9 */}
-              <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-8 space-y-6">
-                <div className="flex items-center gap-2 text-xs font-extrabold text-[#102A43]">
-                  <Icon
-                    icon="lucide:layout-grid"
-                    className="w-4 h-4 text-[#007EDA]"
-                  />
-                  <span>Pilih Karakter untuk Dipelajari</span>
-                </div>
-
-                <div className="flex flex-col xl:flex-row items-stretch gap-8">
-                  {/* Grid Huruf A-Z (7 kolom) */}
-                  <div className="flex-1 grid grid-cols-4 sm:grid-cols-7 gap-3">
-                    {LETTERS.map((char) => (
-                      <button
-                        key={char}
-                        type="button"
-                        onClick={() => setSelectedChar(char)}
-                        className="aspect-square bg-[#EEF4FF] hover:bg-[#007EDA] text-[#102A43] hover:text-white rounded-2xl font-extrabold text-sm md:text-base flex items-center justify-center transition shadow-2xs cursor-pointer"
-                      >
-                        {char}
-                      </button>
-                    ))}
-                  </div>
-
-                  {/* Garis Pemisah Vertikal Biru */}
-                  <div className="hidden xl:block w-1 bg-[#7CC4FA] rounded-full"></div>
-
-                  {/* Grid Angka 0-9 (4 kolom) */}
-                  <div className="xl:w-[340px] grid grid-cols-4 gap-3 content-start">
-                    {NUMBERS.map((num) => (
-                      <button
-                        key={num}
-                        type="button"
-                        onClick={() => setSelectedChar(num)}
-                        className="aspect-square bg-[#EEF4FF] hover:bg-[#007EDA] text-[#102A43] hover:text-white rounded-2xl font-extrabold text-sm md:text-base flex items-center justify-center transition shadow-2xs cursor-pointer"
-                      >
-                        {num}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {activeNav === 'kamus' && <SibiDictionaryView />}
 
           {/* ================================================================
-              TAB 3: MATERI BELAJAR
+              TAB 3: KELAS, MATERI BELAJAR & ARENA KUIS
              ================================================================ */}
           {activeNav === 'kelas' && !selectedClassId && (
             <div className="space-y-5">
@@ -2172,7 +1915,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                   >
                     Buka kelas
                   </button>
-
                 </article>
               ))}
               {classes.length === 0 && (
@@ -2331,7 +2073,6 @@ export default function TeacherDashboard({ user, onLogout }) {
 
           {activeNav === 'kelas' && selectedClass && classTab === 'materi' && (
             <div className="space-y-5">
-              {/* Bar Tombol Atas */}
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <span className="bg-[#0F233C] text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow-2xs">
                   Materi Pembelajaran
@@ -2348,7 +2089,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </button>
               </div>
 
-              {/* Card Search & Sort */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
                   <Icon
@@ -2381,7 +2121,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Card Daftar Modul PDF */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-200/80 overflow-hidden">
                 {selectedClassMaterials.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400 font-medium">
@@ -2441,12 +2180,8 @@ export default function TeacherDashboard({ user, onLogout }) {
             </div>
           )}
 
-          {/* ================================================================
-              TAB 4: ARENA KUIS
-             ================================================================ */}
           {activeNav === 'kelas' && selectedClass && classTab === 'quiz' && (
             <div className="space-y-5">
-              {/* Subheader & Tombol Tambah Kuis */}
               <div className="flex items-center justify-between gap-3">
                 <span className="text-xs font-bold text-slate-600">
                   {selectedClassQuizzes.length} kuis tersedia
@@ -2463,7 +2198,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </button>
               </div>
 
-              {/* Daftar Kuis */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs divide-y divide-slate-200/80 overflow-hidden">
                 {selectedClassQuizzes.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400 font-medium">
@@ -2517,9 +2251,7 @@ export default function TeacherDashboard({ user, onLogout }) {
              ================================================================ */}
           {activeNav === 'riwayat' && (
             <div className="space-y-6">
-              {/* 2 Kartu Ringkasan Atas */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl">
-                {/* Rata-rata Nilai */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex flex-col justify-between space-y-4">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-slate-500">
@@ -2544,7 +2276,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </p>
                 </div>
 
-                {/* Persentase Penguasaan (Donut) */}
                 <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 flex items-center gap-5">
                   <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
                     <svg className="w-16 h-16 -rotate-90" viewBox="0 0 36 36">
@@ -2581,7 +2312,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Grafik Progres Nilai (Area Chart) */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 space-y-5">
                 <div className="flex items-start gap-3">
                   <div className="w-8 h-8 rounded-lg bg-[#EEF4FF] text-[#007EDA] flex items-center justify-center shrink-0">
@@ -2597,7 +2327,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </div>
                 </div>
 
-                {/* SVG Line & Area Chart */}
                 {progressChartPoints.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-slate-300 bg-[#F8FAFC] px-4 py-8 text-center text-xs text-slate-500">
                     Grafik akan tampil setelah siswa di kelas Anda menyelesaikan
@@ -2628,7 +2357,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         </linearGradient>
                       </defs>
 
-                      {/* Label Sumbu Y */}
                       {[100, 80, 60, 40, 20].map((value) => (
                         <text
                           key={value}
@@ -2641,7 +2369,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         </text>
                       ))}
 
-                      {/* Area Gradient */}
                       {progressChartAreaPath && (
                         <path
                           d={progressChartAreaPath}
@@ -2649,7 +2376,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         />
                       )}
 
-                      {/* Garis Merah Putus-putus Skor Lulus (70) */}
                       <line
                         x1={chartXStart}
                         y1={chartPassY}
@@ -2669,7 +2395,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         Skor lulus (70)
                       </text>
 
-                      {/* Garis Kurva Biru */}
                       {progressChartPoints.length > 1 && (
                         <polyline
                           fill="none"
@@ -2679,7 +2404,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         />
                       )}
 
-                      {/* Titik Data, Nilai & Nama Siswa */}
                       {progressChartPoints.map((point, index) => (
                         <g key={point.id ?? `${point.name}-${index}`}>
                           <circle
@@ -2717,7 +2441,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 )}
               </div>
 
-              {/* Tabel Rincian Progres Siswa */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[680px]">
@@ -2798,7 +2521,6 @@ export default function TeacherDashboard({ user, onLogout }) {
              ================================================================ */}
           {activeNav === 'hubungkan' && (
             <div className="space-y-5">
-              {/* Bar Filter & Pencarian */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-4 flex flex-col md:flex-row items-stretch md:items-center gap-3">
                 <select
                   value={classFilter}
@@ -2836,7 +2558,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Tabel Data Siswa & Orang Tua */}
               <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse min-w-[820px]">
@@ -2958,7 +2679,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Pagination Kanan Bawah */}
               <div className="flex justify-end">
                 <div className="bg-white border border-slate-200/80 rounded-xl px-3 py-2 inline-flex items-center gap-1.5 text-xs font-bold shadow-2xs">
                   <button
@@ -2999,11 +2719,10 @@ export default function TeacherDashboard({ user, onLogout }) {
           )}
 
           {/* ================================================================
-              TAB 7: PENGATURAN & PROFIL GURU (DISEMPURNAKAN LENGKAP)
+              TAB 7: PENGATURAN & PROFIL GURU
              ================================================================ */}
           {activeNav === 'profil' && (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* Kartu Kiri: Ringkasan Identitas Guru */}
               <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-7 flex flex-col items-center text-center">
                 <div className="w-24 h-24 rounded-full bg-[#007EDA] border-4 border-[#FCD34D] text-white text-2xl font-extrabold flex items-center justify-center shadow-sm">
                   {initials}
@@ -3039,9 +2758,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                 </div>
               </div>
 
-              {/* Kolom Kanan: Form Data Diri Guru & Form Ganti Password */}
               <div className="lg:col-span-8 space-y-6">
-                {/* Form Data Diri & Akademik Guru */}
                 <form
                   onSubmit={handleSaveProfile}
                   className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-7 space-y-5"
@@ -3151,7 +2868,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                         />
                       </div>
                     </div>
-
                   </div>
 
                   <div className="flex justify-end pt-1">
@@ -3165,7 +2881,6 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </div>
                 </form>
 
-                {/* Form Ganti Password */}
                 <form
                   onSubmit={handleChangePassword}
                   className="bg-white rounded-2xl border border-slate-200/80 shadow-xs p-6 md:p-7 space-y-5"
@@ -3384,61 +3099,6 @@ export default function TeacherDashboard({ user, onLogout }) {
       )}
 
       {/* ====================================================================
-          MODAL 2: PRATINJAU KARAKTER KAMUS ISYARAT
-         ==================================================================== */}
-      {selectedChar && (
-        <div className="fixed inset-0 z-50 bg-[#0F233C]/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-sm rounded-2xl p-6 shadow-2xl text-center space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="bg-[#EEF4FF] text-[#007EDA] text-[10px] font-extrabold px-3 py-1 rounded-full">
-                {signMode} • PANDUAN VISUAL
-              </span>
-              <button
-                type="button"
-                onClick={() => setSelectedChar(null)}
-                className="text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                <Icon icon="lucide:x" className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="w-28 h-28 mx-auto rounded-3xl bg-[#EEF4FF] border-2 border-[#007EDA]/20 flex flex-col items-center justify-center text-[#007EDA]">
-              {selectedDictionaryEntry?.media_url ? (
-                <img
-                  src={selectedDictionaryEntry.media_url}
-                  alt={`Isyarat ${selectedChar} ${signMode}`}
-                  className="max-w-full max-h-full object-contain"
-                />
-              ) : (
-                <Icon icon="lucide:hand" className="w-10 h-10 mb-1" />
-              )}
-              <span className="text-2xl font-extrabold text-[#102A43]">
-                {selectedChar}
-              </span>
-            </div>
-
-            <div>
-              <h4 className="text-base font-extrabold text-[#102A43]">
-                Isyarat Karakter “{selectedChar}”
-              </h4>
-              <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-                {selectedDictionaryEntry?.deskripsi ||
-                  <>Belum ada panduan untuk karakter ini. Peragakan posisi jari sesuai standar <strong>{signMode}</strong>.</>}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => setSelectedChar(null)}
-              className="w-full bg-[#007EDA] hover:bg-[#0068B8] text-white text-xs font-bold py-2.5 rounded-xl cursor-pointer"
-            >
-              Selesai
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ====================================================================
           MODAL 3: UPLOAD / EDIT MATERI BELAJAR
          ==================================================================== */}
       {materialModal && (
@@ -3561,7 +3221,7 @@ export default function TeacherDashboard({ user, onLogout }) {
       )}
 
       {/* ====================================================================
-          MODAL 4: TAMBAH KUIS BARU
+          MODAL 4: TAMBAH KUIS BARU (SUSUN KATA & PILIHAN GANDA)
          ==================================================================== */}
       {showAddQuizModal && (
         <div className="fixed inset-0 z-50 bg-[#0F233C]/50 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3569,7 +3229,7 @@ export default function TeacherDashboard({ user, onLogout }) {
             role="dialog"
             aria-modal="true"
             aria-labelledby="add-quiz-title"
-            className="bg-white w-full max-w-lg max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5"
+            className="bg-white w-full max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl p-5 sm:p-7 shadow-2xl space-y-5"
           >
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -3579,7 +3239,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                 <p className="mt-1 text-sm text-slate-500">
                   {quizStep === 1
                     ? 'Atur informasi kuis sebelum menambahkan soal.'
-                    : 'Masukkan kalimat jawaban untuk setiap soal.'}
+                    : 'Pilih tipe soal (Susun Kata atau Pilihan Ganda) dan isi soal.'}
                 </p>
               </div>
               <button
@@ -3650,7 +3310,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                     maxLength={50}
                     value={quizForm.title}
                     onChange={(e) => setQuizForm({ ...quizForm, title: e.target.value })}
-                    placeholder="Contoh: Kuis SPOK Bab 1"
+                    placeholder="Contoh: Kuis Bahasa Lampung Bab 1"
                     className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                   />
                 </div>
@@ -3666,11 +3326,11 @@ export default function TeacherDashboard({ user, onLogout }) {
                     maxLength={255}
                     value={quizForm.questionPrompt}
                     onChange={(e) => setQuizForm({ ...quizForm, questionPrompt: e.target.value })}
-                    placeholder="Susun kalimat berikut dengan benar."
+                    placeholder="Kerjakan kuis ini dengan teliti dan benar."
                     className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
                   />
                   <p className="mt-1.5 text-xs text-slate-500">
-                    Deskripsi ini menjadi instruksi untuk setiap soal.
+                    Deskripsi ini menjadi instruksi umum untuk kuis.
                   </p>
                 </div>
 
@@ -3728,16 +3388,14 @@ export default function TeacherDashboard({ user, onLogout }) {
                   </button>
                 </div>
 
-                <div className="space-y-3">
+                <div className="space-y-4">
                   {quizForm.questions.map((question, index) => (
-                    <div key={index} className="rounded-xl border border-slate-200 bg-white p-4">
-                      <div className="flex items-center justify-between gap-3 mb-2">
-                        <label
-                          htmlFor={`quiz-question-${index}`}
-                          className="text-sm font-bold text-[#102A43]"
-                        >
+                    <div key={index} className="rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+                      {/* Header Soal & Tombol Hapus */}
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-sm font-extrabold text-[#102A43]">
                           Soal {index + 1} *
-                        </label>
+                        </span>
                         {quizForm.questions.length > 1 && (
                           <button
                             type="button"
@@ -3752,16 +3410,147 @@ export default function TeacherDashboard({ user, onLogout }) {
                           </button>
                         )}
                       </div>
-                      <input
-                        id={`quiz-question-${index}`}
-                        type="text"
-                        required
-                        maxLength={255}
-                        value={question.correctSentence}
-                        onChange={(e) => updateQuizQuestion(index, e.target.value)}
-                        placeholder="Contoh: Ibu memasak nasi"
-                        className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
-                      />
+
+                      {/* Pemilih Tipe Soal: Susun Kata vs Pilihan Ganda */}
+                      <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#F1F5F9]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateQuizQuestion(index, { type: 'susun_kata' });
+                            setQuizFormError('');
+                          }}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                            question.type === 'susun_kata'
+                              ? 'bg-[#007EDA] text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-[#102A43]'
+                          }`}
+                        >
+                          <Icon icon="lucide:arrow-left-right" className="w-3.5 h-3.5" />
+                          <span>Susun Kata</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            updateQuizQuestion(index, { type: 'pilihan_ganda' });
+                            setQuizFormError('');
+                          }}
+                          className={`py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-center gap-1.5 transition cursor-pointer ${
+                            question.type === 'pilihan_ganda'
+                              ? 'bg-[#007EDA] text-white shadow-2xs'
+                              : 'text-slate-600 hover:text-[#102A43]'
+                          }`}
+                        >
+                          <Icon icon="lucide:list-checks" className="w-3.5 h-3.5" />
+                          <span>Pilihan Ganda</span>
+                        </button>
+                      </div>
+
+                      {/* Form Dinamis Berdasarkan Tipe Soal */}
+                      {question.type === 'susun_kata' ? (
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor={`quiz-question-${index}`}
+                            className="block text-xs font-bold text-slate-600"
+                          >
+                            Kalimat Jawaban Benar (minimal 2 kata)
+                          </label>
+                          <input
+                            id={`quiz-question-${index}`}
+                            type="text"
+                            maxLength={255}
+                            value={question.correctSentence}
+                            onChange={(e) =>
+                              updateQuizQuestion(index, {
+                                correctSentence: e.target.value,
+                              })
+                            }
+                            placeholder="Contoh: NIKU HAGA DIPA"
+                            className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-3 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                          />
+                          <p className="text-[11px] text-slate-400">
+                            Kata pada kalimat ini akan diacak untuk disusun siswa.
+                          </p>
+                        </div>
+                      ) : (
+                        <div className="space-y-3">
+                          <div>
+                            <label
+                              htmlFor={`quiz-pg-prompt-${index}`}
+                              className="block text-xs font-bold text-slate-600 mb-1"
+                            >
+                              Pertanyaan Soal *
+                            </label>
+                            <input
+                              id={`quiz-pg-prompt-${index}`}
+                              type="text"
+                              maxLength={255}
+                              value={question.questionText}
+                              onChange={(e) =>
+                                updateQuizQuestion(index, {
+                                  questionText: e.target.value,
+                                })
+                              }
+                              placeholder="Contoh: Apa arti dari kalimat 'Niku haga dipa'?"
+                              className="w-full bg-white border border-slate-300 focus:border-[#007EDA] rounded-xl px-3.5 py-2.5 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#007EDA]/20"
+                            />
+                          </div>
+
+                          <div className="space-y-2">
+                            <span className="block text-xs font-bold text-slate-600">
+                              Pilihan Jawaban (klik huruf untuk menandai jawaban benar) *
+                            </span>
+                            {OPTION_LABELS.map((label, optIdx) => {
+                              const isCorrect =
+                                question.correctOptionIndex === optIdx;
+                              return (
+                                <div
+                                  key={label}
+                                  className="flex items-center gap-2"
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateQuizQuestion(index, {
+                                        correctOptionIndex: optIdx,
+                                      })
+                                    }
+                                    title={`Jadikan ${label} sebagai kunci jawaban`}
+                                    className={`w-9 h-9 rounded-xl text-xs font-extrabold shrink-0 flex items-center justify-center border transition cursor-pointer ${
+                                      isCorrect
+                                        ? 'bg-emerald-600 border-emerald-600 text-white shadow-2xs'
+                                        : 'bg-[#F8FAFC] border-slate-300 text-slate-600 hover:border-[#007EDA]'
+                                    }`}
+                                  >
+                                    {label}
+                                  </button>
+                                  <input
+                                    type="text"
+                                    maxLength={255}
+                                    value={question.options[optIdx]}
+                                    onChange={(e) =>
+                                      updateQuizOption(
+                                        index,
+                                        optIdx,
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder={`Tulis pilihan ${label}...`}
+                                    className={`flex-1 bg-white border rounded-xl px-3.5 py-2 text-sm text-[#102A43] placeholder:text-slate-400 focus:outline-none focus:ring-2 ${
+                                      isCorrect
+                                        ? 'border-emerald-500 focus:border-emerald-600 focus:ring-emerald-500/20'
+                                        : 'border-slate-300 focus:border-[#007EDA] focus:ring-[#007EDA]/20'
+                                    }`}
+                                  />
+                                </div>
+                              );
+                            })}
+                            <p className="text-[11px] font-semibold text-emerald-700">
+                              Kunci jawaban terpilih: Pilihan{' '}
+                              {OPTION_LABELS[question.correctOptionIndex]}
+                            </p>
+                          </div>
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -3769,9 +3558,15 @@ export default function TeacherDashboard({ user, onLogout }) {
                 <button
                   type="button"
                   onClick={() => {
+                    const lastType =
+                      quizForm.questions[quizForm.questions.length - 1]?.type ||
+                      'susun_kata';
                     setQuizForm((current) => ({
                       ...current,
-                      questions: [...current.questions, { correctSentence: '' }],
+                      questions: [
+                        ...current.questions,
+                        createEmptyQuestion(lastType),
+                      ],
                     }));
                     setQuizFormError('');
                   }}
@@ -3781,7 +3576,7 @@ export default function TeacherDashboard({ user, onLogout }) {
                   Tambah Soal
                 </button>
                 <p className="text-xs text-slate-500">
-                  Setiap kalimat akan diacak menjadi soal susun-kata untuk siswa.
+                  Anda dapat menggabungkan soal Susun Kata dan Pilihan Ganda dalam satu kuis.
                 </p>
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
